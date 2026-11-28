@@ -185,18 +185,24 @@ final class WidgetShared {
         return out;
     }
 
-    /** countedTotal / doneCount over the widget rows only. */
+    /**
+     * Today's totals for widgets: like the app, every habit counts (forbidden and discreet ones
+     * too, never named) - the widgets show only build habits, but the "2/8 · 46%" matches.
+     */
     static int widgetTotal(Context c) {
-        JSONArray h = widgetHabits(c);
+        JSONArray h = habits(c);
         int n = 0;
         for (int i = 0; i < h.length(); i++) if (counts(h.optJSONObject(i))) n++;
         return n;
     }
 
     static int widgetDone(Context c) {
-        JSONArray h = widgetHabits(c);
+        JSONArray h = habits(c);
         int d = 0;
-        for (int i = 0; i < h.length(); i++) if (isDone(h.optJSONObject(i))) d++;
+        for (int i = 0; i < h.length(); i++) {
+            JSONObject r = h.optJSONObject(i);
+            if (r != null && counts(r) && kept(r)) d++;
+        }
         return d;
     }
 
@@ -206,7 +212,7 @@ final class WidgetShared {
      * not only finished rows. Same rule as the "Postęp dnia" notification and the app.
      */
     static float widgetFraction(Context c) {
-        return dayFraction(widgetHabits(c));
+        return dayFraction(habits(c));
     }
 
     /** Average fraction of the counted rows (undecided screen nights don't count). */
@@ -240,9 +246,43 @@ final class WidgetShared {
         return !isDone(h);
     }
 
+    /**
+     * A row's share of today, 0..1 - the app's dayScore: the amount of the goal, a forbidden
+     * habit clean = 1, a slip still within its limit = 1 too (snapshot slipLimit / slipsBefore),
+     * pending = 0. Every progress % (live notification, widgets, recap) adds these up.
+     */
     static float fraction(JSONObject h) {
-        if (isAvoid(h)) return isDone(h) ? 1f : 0f;
+        if (isAvoid(h)) {
+            String st = h.optString("status");
+            if ("clean".equals(st)) return 1f;
+            if ("slip".equals(st) && h.has("slipLimit")) {
+                return h.optInt("slipsBefore", 0) + 1 <= h.optInt("slipLimit", 0) ? 1f : 0f;
+            }
+            return 0f;
+        }
         return Math.min(1f, amount(h) / (float) target(h));
+    }
+
+    /** Kept for today's count ("2/8"): the row's whole share (see fraction). */
+    static boolean kept(JSONObject h) {
+        return fraction(h) >= 1f;
+    }
+
+    /**
+     * Yesterday's % at this minute (snapshot "yesterdayCurve", one value per 15 min), or -1 when
+     * the snapshot isn't today's or has none.
+     */
+    static int yesterdayPct(Context c) {
+        JSONObject s = state(c);
+        if (!today().equals(s.optString("date"))) return -1;
+        JSONArray curve = s.optJSONArray("yesterdayCurve");
+        return yesterdayPct(curve, nowMinute());
+    }
+
+    /** The curve's value for minute `now` (the slot that started last). Pure. */
+    static int yesterdayPct(JSONArray curve, int now) {
+        if (curve == null || curve.length() == 0) return -1;
+        return curve.optInt(Math.min(curve.length() - 1, Math.max(0, now) / 15), -1);
     }
 
     static int color(JSONObject h) {

@@ -75,4 +75,25 @@ public class LiveProgressTest {
             LiveProgress.text(1, 8, 17, "Czytanie", "⏳ 2 h", false));
         assertEquals("Today 1/8 · 17%", LiveProgress.text(1, 8, 17, "", "", true));
     }
+
+    @Test
+    public void theSameScoreAsTheAppAndYesterdayAtThisTime() throws Exception {
+        org.json.JSONObject slipOk = new org.json.JSONObject().put("v", 2).put("kind", "avoid").put("status", "slip")
+            .put("slipLimit", 1).put("slipsBefore", 0);
+        org.json.JSONObject slipOver = new org.json.JSONObject().put("v", 2).put("kind", "avoid").put("status", "slip")
+            .put("slipLimit", 1).put("slipsBefore", 1);
+        assertEquals(1f, WidgetShared.fraction(slipOk), 1e-6);   // within the limit: kept, like dayScore
+        assertEquals(0f, WidgetShared.fraction(slipOver), 1e-6);
+        org.json.JSONObject pending = new org.json.JSONObject().put("v", 2).put("kind", "avoid").put("status", "pending");
+        assertEquals(0f, WidgetShared.fraction(pending), 1e-6);
+        // yesterday's curve: one value per 15 min, the slot that started last
+        org.json.JSONArray curve = new org.json.JSONArray();
+        for (int i = 0; i <= 96; i++) curve.put(Math.min(100, i));
+        assertEquals(40, WidgetShared.yesterdayPct(curve, 10 * 60 + 14));
+        assertEquals(41, WidgetShared.yesterdayPct(curve, 10 * 60 + 15));
+        assertEquals(-1, WidgetShared.yesterdayPct(null, 600));
+        assertEquals("Dziś 2/8 · 31% · wczoraj o tej porze 25% · potem: Czytanie",
+            LiveProgress.text(2, 8, 31, 25, "Czytanie", "", false));
+        assertEquals("Today 2/8 · 31%", LiveProgress.text(2, 8, 31, -1, "", "", true));
+    }
 }

@@ -86,7 +86,19 @@ final class LiveProgress {
 
     /** Text under it: "Dziś 1/8 · 17% · potem: Czytanie · ⏳ 2 h 52 min do końca dnia". */
     static String text(int done, int total, int percent, String then, String timeLeft, boolean en) {
-        StringBuilder sb = new StringBuilder((en ? "Today " : "Dziś ") + done + "/" + total + " · " + percent + "%");
+        return text(done, total, percent, -1, then, timeLeft, en);
+    }
+
+    /** " · wczoraj o tej porze 25%" ("" without a value). */
+    static String yesterday(int pct, boolean en) {
+        if (pct < 0) return "";
+        return (en ? " · yesterday at this time " : " · wczoraj o tej porze ") + pct + "%";
+    }
+
+    /** The text with yesterday at this minute right after today's % (`yesterday` -1 = none). */
+    static String text(int done, int total, int percent, int yesterday, String then, String timeLeft, boolean en) {
+        StringBuilder sb = new StringBuilder((en ? "Today " : "Dziś ") + done + "/" + total + " · " + percent + "%"
+            + yesterday(yesterday, en));
         if (then != null && !then.isEmpty()) sb.append(en ? " · then: " : " · potem: ").append(then);
         if (timeLeft != null && !timeLeft.isEmpty()) sb.append(" · ").append(timeLeft);
         return sb.toString();

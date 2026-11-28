@@ -894,18 +894,66 @@ export function todayProgress(
   completions: Completion[],
   now: Date = new Date(),
 ): TodayProgress {
-  const idx = indexEntries(completions);
+  return progressAt(habits, completions, now, now);
+}
+
+/**
+ * A day's progress as it stood at minute `cutoffMin` of that day (none = as it is now): every
+ * counted habit, partial amounts count, a slip within the limit counts as kept. The one rule
+ * for the app's header, the live notification and the widgets (WidgetShared.fraction mirrors it).
+ */
+export function progressAt(
+  habits: Habit[],
+  completions: Completion[] | EntryIndex,
+  date: Date,
+  now: Date = new Date(),
+  cutoffMin?: number,
+): TodayProgress {
+  const idx = completions instanceof Map ? completions : indexEntries(completions);
   let done = 0;
   let total = 0;
   let sum = 0;
   for (const h of habits) {
-    if (!countsOn(h, idx, now, now)) continue;
+    if (!countsOn(h, idx, date, now, cutoffMin)) continue;
     total++;
-    const s = dayScore(h, idx, now, now);
+    const s = dayScore(h, idx, date, now, cutoffMin);
     sum += s;
     if (s >= 1) done++;
   }
   return { done, total, fraction: total ? sum / total : 0 };
+}
+
+/** Yesterday at this very minute, 0-100, or null when nothing counted yesterday. */
+export function yesterdayAt(
+  habits: Habit[],
+  completions: Completion[],
+  now: Date = new Date(),
+): number | null {
+  const p = progressAt(habits, completions, addDays(now, -1), now, minuteOfDay(now));
+  return p.total ? Math.round(p.fraction * 100) : null;
+}
+
+/** Slots of the yesterday curve (YESTERDAY_SLOT minutes each, 0..1440). */
+export const YESTERDAY_SLOT = 15;
+
+/**
+ * Yesterday's progress (0-100) every YESTERDAY_SLOT minutes, for the native live notification
+ * ("wczoraj o tej porze"): slot i = minute i * YESTERDAY_SLOT. null when nothing counted.
+ */
+export function yesterdayCurve(
+  habits: Habit[],
+  completions: Completion[],
+  now: Date = new Date(),
+): number[] | null {
+  const idx = indexEntries(completions);
+  const y = addDays(now, -1);
+  const out: number[] = [];
+  for (let m = 0; m <= 24 * 60; m += YESTERDAY_SLOT) {
+    const p = progressAt(habits, idx, y, now, m);
+    if (m === 0 && !p.total) return null;
+    out.push(Math.round(p.fraction * 100));
+  }
+  return out;
 }
 
 export function greetingFor(date: Date = new Date()): string {

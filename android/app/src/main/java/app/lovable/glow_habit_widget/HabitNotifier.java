@@ -362,12 +362,9 @@ final class HabitNotifier {
             return;
         }
         WidgetShared.normalizeIfStale(c);
-        // Discreet habits don't even show up as a count or a bar segment on the lock screen.
-        rows = WidgetShared.withoutDiscreet(WidgetShared.habits(c));
-        if (rows.length() == 0) {
-            nm.cancel(ID_PROGRESS);
-            return;
-        }
+        // Every habit counts, like in the app (the % must match); discreet ones are never named -
+        // the plan below skips them, they're only part of the count and an unnamed bar segment.
+        rows = WidgetShared.habits(c);
         int total = 0;
         int done = 0;
         float sum = 0;
@@ -375,10 +372,11 @@ final class HabitNotifier {
             JSONObject h = rows.optJSONObject(i);
             if (!WidgetShared.counts(h)) continue; // undecided night: neither done nor missed
             total++;
-            if (WidgetShared.isDone(h)) done++;
+            if (WidgetShared.kept(h)) done++;
             sum += WidgetShared.fraction(h);
         }
         int pct = total == 0 ? 0 : Math.round(100f * sum / total);
+        int yesterday = WidgetShared.yesterdayPct(c);
         List<JSONObject> plan = WidgetShared.plan(c);
         boolean en = WidgetShared.en(c);
 
@@ -406,7 +404,7 @@ final class HabitNotifier {
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(line))
                 .setOngoing(false);
         } else if (live) {
-            liveProgress(c, b, rows, plan, done, total, en);
+            liveProgress(c, b, rows, plan, done, total, yesterday, en);
         } else {
             JSONObject next = plan.get(0);
             String amount = WidgetShared.amountText(next);
@@ -420,7 +418,8 @@ final class HabitNotifier {
             }
             big.append("\n⏳ ").append(WidgetShared.timeLeft(en));
 
-            b.setContentTitle((en ? "Today: " : "Dziś: ") + done + "/" + total + " · " + pct + "%")
+            b.setContentTitle((en ? "Today: " : "Dziś: ") + done + "/" + total + " · " + pct + "%"
+                    + LiveProgress.yesterday(yesterday, en))
                 .setContentText(now)
                 .setProgress(100, pct, false)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(big.toString()))
@@ -447,7 +446,7 @@ final class HabitNotifier {
      * this is posted as a normal ongoing notification with the same segmented bar.
      */
     private static void liveProgress(Context c, NotificationCompat.Builder b, JSONArray rows,
-                                     List<JSONObject> plan, int done, int total, boolean en) {
+                                     List<JSONObject> plan, int done, int total, int yesterday, boolean en) {
         List<LiveProgress.Seg> segs = LiveProgress.segments(rows);
         int pct = LiveProgress.percent(segs);
         NotificationCompat.ProgressStyle style = new NotificationCompat.ProgressStyle()
@@ -460,7 +459,7 @@ final class HabitNotifier {
 
         JSONObject next = plan.get(0);
         String then = plan.size() > 1 ? plan.get(1).optString("name") : "";
-        String text = LiveProgress.text(done, total, pct, then, "⏳ " + WidgetShared.timeLeft(en), en);
+        String text = LiveProgress.text(done, total, pct, yesterday, then, "⏳ " + WidgetShared.timeLeft(en), en);
         b.setContentTitle(LiveProgress.title(next, WidgetShared.amountText(next), en))
             .setContentText(text)
             .setSubText(WidgetShared.whenLabel(next, en))

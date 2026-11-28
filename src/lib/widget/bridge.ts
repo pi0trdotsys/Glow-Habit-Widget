@@ -16,9 +16,12 @@ import {
   indexEntries,
   isDueOn,
   kindOf,
+  limitOf,
+  slipsInPeriod,
   slipsLeft,
   todayKey,
   todayProgress,
+  yesterdayCurve,
   unitForms,
   unitLabel,
   unitsOf,
@@ -165,6 +168,15 @@ export function buildState() {
       units: avoid ? 1 : unitsOf(h),
       status: status ?? "",
       slipsLeft: avoid ? slipsLeft(h, idx, today) : 0,
+      // a slip still within the limit counts as kept (like the app's dayScore): WidgetShared.fraction
+      ...(avoid
+        ? {
+            slipLimit: limitOf(h).times,
+            slipsBefore:
+              slipsInPeriod(h, idx, today, today) -
+              (avoidStatus(h, idx, today, today) === "slip" ? 1 : 0),
+          }
+        : {}),
       done: avoid ? status === "clean" : amount >= g.target,
       // Planner window (minutes of day) - see nextUnitMinute() / WidgetShared.nextMinute().
       start: w.start,
@@ -236,6 +248,8 @@ export function buildState() {
       daySummary: notifications.daySummary,
       stepsNudge: notifications.stepsNudge !== false,
     },
+    // "Wczoraj o tej porze" for the live notification: yesterday's % every 15 min (yesterdayCurve).
+    yesterdayCurve: yesterdayCurve(habits, completions, today),
     // "Podsumowanie dnia" (DaySummary.java): when to send it, openers, advice from the history.
     summary: summarySnapshot(
       habits,

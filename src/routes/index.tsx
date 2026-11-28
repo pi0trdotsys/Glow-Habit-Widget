@@ -24,6 +24,7 @@ import {
   planDay,
   todayKey,
   todayProgress,
+  yesterdayAt,
   unitLabel,
   weeklyReport,
   AVOID_GRACE_MIN,
@@ -98,6 +99,8 @@ function TodayPage() {
   const hidden = due.filter(isDiscreet);
   const shown = useMemo(() => habits.filter((h) => !isDiscreet(h)), [habits]);
   const progress = todayProgress(habits, completions, today);
+  // "wczoraj o tej porze": the same rule, yesterday at this very minute
+  const yesterdayPct = yesterdayAt(habits, completions, today);
   // Rescue days ("nigdy dwa razy") and the weekly focus go first once due.
   const boost = boostSet(shown, completions, focus, today);
   const focusH = focusHabit(shown, focus, today);
@@ -159,9 +162,19 @@ function TodayPage() {
               {userName ? `, ${userName}` : ""}
             </h1>
             <p className="mt-1 text-xs text-muted-foreground">
-              {progress.done}/{progress.total} {L("zrobione", "done")}
+              {progress.done}/{progress.total} {L("zrobione", "done")} ·{" "}
+              {Math.round(progress.fraction * 100)}%
               {topStreak > 0 && ` · 🔥 ${L("seria", "streak")} ${daysLabel(topStreak)}`}
             </p>
+            {yesterdayPct != null && (
+              <p className="mt-0.5 text-xs text-muted-foreground" data-yesterday-at>
+                {L("wczoraj o tej porze", "yesterday at this time")} {yesterdayPct}%
+                {(() => {
+                  const d = Math.round(progress.fraction * 100) - yesterdayPct;
+                  return d === 0 ? "" : d > 0 ? ` · ▲ ${d}` : ` · ▼ ${-d}`;
+                })()}
+              </p>
+            )}
           </div>
           <ProgressRing fraction={progress.fraction} />
         </header>
