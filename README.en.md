@@ -183,6 +183,9 @@ switch away.
 - **Links between habits**: _"The day after a late night on the phone you walk
   4,000 fewer steps"_.
 - **CSV export** in one tap, straight into Excel or Sheets.
+- **Diagnostics** (Settings → Data): battery and autostart, notifications, background work,
+  steps and sleep from Health Connect, the AI server, green to red, with a "Fix" button. Szpila
+  asks by itself when the phone puts it to sleep, and warns when that setting changes.
 - **A day recap from a mate**: in the evening Szpila tells you how it went, what
   got done, what was missing, and gives one tip for tomorrow from your own data
   (_"The gym lands at 20% on Wednesdays, tomorrow is Wednesday, do it in the

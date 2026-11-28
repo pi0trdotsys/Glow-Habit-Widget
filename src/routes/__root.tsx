@@ -36,6 +36,7 @@ import {
   type ReleaseInfo,
 } from "../lib/update";
 import { UpdateSheet } from "@/components/UpdateSheet";
+import { BatterySheet } from "@/components/BatterySheet";
 import { SplashScreen } from "@/components/SplashScreen";
 import { Toaster } from "@/components/ui/sonner";
 
@@ -322,6 +323,7 @@ function RootComponent() {
         mobileOffset={{ bottom: "calc(env(safe-area-inset-bottom) + 6.5rem)" }}
       />
       <UpdateSheet info={update} onClose={() => setUpdate(null)} />
+      {Capacitor.isNativePlatform() && <BatterySheet hold={!!update} />}
       <AnimatePresence onExitComplete={() => setBooted(true)}>
         {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
       </AnimatePresence>

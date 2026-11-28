@@ -185,6 +185,9 @@ przełącznikiem.
 - **Powiązania między nawykami**: _„Dzień po nocy z telefonem robisz o 4000
   kroków mniej”_.
 - **Eksport do CSV** jednym dotknięciem, prosto do Excela albo Arkuszy.
+- **Diagnostyka** (Ustawienia → Dane): bateria i autostart, powiadomienia, praca w tle, kroki
+  i sen z Health Connect, serwer AI, na zielono albo czerwono, z przyciskiem „Napraw”. Szpila
+  sama zapyta, jeśli telefon usypia ją w tle, i ostrzeże, gdy to ustawienie się zmieni.
 - **Podsumowanie dnia jak od kumpla**: wieczorem Szpila pisze, jak ci poszło, co
   zrobione, czego zabrakło, i daje jedną radę na jutro z twoich danych (_„Siłownia
   w środę wychodzi ci na 20%, jutro środa, zrób to rano”_). Godzinę dobiera sama,

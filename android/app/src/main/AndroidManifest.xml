@@ -316,6 +316,8 @@
     <!-- In-app updates: hand the downloaded release APK to the system installer (UpdateManager) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- "Diagnostyka" / the battery prompt: asks to let Szpila run in the background (the user decides). -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Steps from Health Connect (incl. background reads for widgets/notifications) -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
     <!-- Sleep from the band (Mi Fitness -> Health Connect) for the night bill -->

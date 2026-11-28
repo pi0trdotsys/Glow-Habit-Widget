@@ -135,6 +135,7 @@ final class HabitNotifier {
 
     /** Alarm tick (background thread): sync sensors, maybe jab/review/roast, refresh everything. */
     static void onTick(Context c) {
+        Diagnostics.markTick(c);
         WidgetShared.normalizeIfStale(c);
         try {
             ensureChannels(c);
@@ -1515,6 +1516,7 @@ final class HabitNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
         try {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at.getTimeInMillis(), pi);
+            Diagnostics.markNextAlarm(c, at.getTimeInMillis());
         } catch (Exception ignored) {
         }
     }

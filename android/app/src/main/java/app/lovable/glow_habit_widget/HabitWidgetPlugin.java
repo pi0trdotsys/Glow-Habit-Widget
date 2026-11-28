@@ -543,6 +543,26 @@ public class HabitWidgetPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    /** "Diagnostyka": the whole report (Diagnostics.report), off the main thread. */
+    @PluginMethod
+    public void diagnostics(PluginCall call) {
+        getBridge().execute(() -> {
+            try {
+                call.resolve(new JSObject(Diagnostics.report(getContext()).toString()));
+            } catch (Exception e) {
+                call.reject(e.getMessage());
+            }
+        });
+    }
+
+    /** Opens the settings screen that fixes { what } (battery, autostart, notifications, app...). */
+    @PluginMethod
+    public void diagFix(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("opened", Diagnostics.fix(getContext(), call.getString("what", "")));
+        call.resolve(ret);
+    }
+
     @PluginMethod
     public void appVersion(PluginCall call) {
         JSObject ret = new JSObject();

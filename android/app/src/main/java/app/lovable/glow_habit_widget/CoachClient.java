@@ -62,6 +62,28 @@ final class CoachClient {
         return true;
     }
 
+    private static final String KEY_LAST = "last_call";
+
+    /** The last call to the server ({at, path, ok, ms, error?}) - for "Diagnostyka". */
+    static JSONObject lastCall(Context c) {
+        try {
+            String s = prefs(c).getString(KEY_LAST, "");
+            return s.isEmpty() ? null : new JSONObject(s);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static void record(Context c, String path, long t0, boolean ok, String error) {
+        try {
+            JSONObject o = new JSONObject().put("at", System.currentTimeMillis()).put("path", path)
+                .put("ok", ok).put("ms", System.currentTimeMillis() - t0);
+            if (error != null) o.put("error", error);
+            prefs(c).edit().putString(KEY_LAST, o.toString()).apply();
+        } catch (Exception ignored) {
+        }
+    }
+
     /** GET /v1/health -> the model name. Throws with a short reason (blocking). */
     static String health(Context c) throws Exception {
         JSONObject r = call(c, "GET", "/v1/health", null, 15_000);
@@ -77,6 +99,21 @@ final class CoachClient {
     }
 
     private static JSONObject call(Context c, String method, String path, JSONObject body, int readTimeout)
+            throws Exception {
+        long t0 = System.currentTimeMillis();
+        try {
+            JSONObject r = request(c, method, path, body, readTimeout);
+            // a comment the model couldn't write well enough is a failure worth seeing too
+            boolean ok = !"/v1/comment".equals(path) || !r.optString("text", "").isEmpty() && !r.isNull("text");
+            record(c, path, t0, ok, ok ? null : "rejected");
+            return r;
+        } catch (Exception e) {
+            record(c, path, t0, false, e instanceof SecurityException ? "token" : e.getClass().getSimpleName());
+            throw e;
+        }
+    }
+
+    private static JSONObject request(Context c, String method, String path, JSONObject body, int readTimeout)
             throws Exception {
         if (!configured(c)) throw new IllegalStateException("not configured");
         HttpURLConnection con = (HttpURLConnection) new URL(url(c) + path).openConnection();

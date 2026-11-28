@@ -747,6 +747,7 @@ final class WidgetShared {
         if (!any) return false;
         long steps = HealthSteps.today(context);
         if (steps < 0) return false;
+        Diagnostics.markSteps(context, steps);
         final int value = (int) Math.min(Integer.MAX_VALUE, steps);
         edit(context, null, (h, date) -> {
             if (!"steps".equals(h.optString("source")) || amount(h) == value) return null;

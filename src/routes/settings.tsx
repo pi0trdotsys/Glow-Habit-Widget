@@ -34,6 +34,7 @@ import { DayGuardCard } from "@/components/DayGuardCard";
 import { LanguageCard } from "@/components/LanguageCard";
 import { ThemeCard } from "@/components/ThemeCard";
 import { SettingsTabs, parseTab, type SettingsTab } from "@/components/SettingsTabs";
+import { DiagnosticsLink } from "@/components/DiagnosticsLink";
 import { Toggle } from "@/components/HabitForm";
 import { AppShell } from "@/components/AppShell";
 import { useHabits } from "@/lib/habits/store";
@@ -557,6 +558,7 @@ function SettingsPage() {
         )}
         {tab === "data" && (
           <div className="space-y-3" data-tab-panel="data">
+            <DiagnosticsLink />
             <UpdateCard />
 
             <div className="rounded-2xl bg-card p-4">
