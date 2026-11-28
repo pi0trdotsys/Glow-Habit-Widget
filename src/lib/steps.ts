@@ -63,7 +63,47 @@ export function unlinkedStepHabits(habits: Habit[]): Habit[] {
 export interface StepsSource {
   pkg: string;
   label: string;
+  /** Today's steps from this app. */
   steps: number;
+  /** When its newest step record ends (ms); missing on older native builds. */
+  last?: number;
+}
+
+/** A source this long without a new record during the day is "not syncing" (90 min). */
+export const STALE_MS = 90 * 60 * 1000;
+
+/** "przed chwilą", "12 min temu", "3 h temu", "wczoraj 22:10", "pon. 18:05". Pure. */
+export function lastSeen(last: number, now: Date): string {
+  const d = now.getTime() - last;
+  if (d < 2 * 60 * 1000) return L("przed chwilą", "just now");
+  if (d < 60 * 60 * 1000)
+    return L(`${Math.round(d / 60000)} min temu`, `${Math.round(d / 60000)} min ago`);
+  const at = new Date(last);
+  const hhmm = `${String(at.getHours()).padStart(2, "0")}:${String(at.getMinutes()).padStart(2, "0")}`;
+  if (at.toDateString() === now.toDateString()) {
+    return L(`${Math.floor(d / 3600000)} h temu`, `${Math.floor(d / 3600000)} h ago`);
+  }
+  const y = new Date(now);
+  y.setDate(y.getDate() - 1);
+  if (at.toDateString() === y.toDateString()) return L(`wczoraj ${hhmm}`, `yesterday ${hhmm}`);
+  const day = at.toLocaleDateString(L("pl-PL", "en-US"), { weekday: "short" });
+  return `${day} ${hhmm}`;
+}
+
+/**
+ * The source steps should come from that hasn't written anything for a while (only after 9:00,
+ * when a band / ring would have synced by now): the chosen one, or in "auto" the one with the
+ * most steps over the week's writers, phones aside. null = all fine (or nothing to judge). Pure.
+ */
+export function staleSource(list: StepsSource[], chosen: string, now: Date): StepsSource | null {
+  if (now.getHours() < 9) return null;
+  const real = list.filter((s) => !s.pkg.startsWith("com.android.healthconnect") && s.last != null);
+  const main =
+    chosen !== "auto"
+      ? real.find((s) => s.pkg === chosen)
+      : [...real].sort((a, b) => b.steps - a.steps || (b.last ?? 0) - (a.last ?? 0))[0];
+  if (!main || main.last == null) return null;
+  return now.getTime() - main.last > STALE_MS ? main : null;
 }
 
 /** A friendlier name for well-known step writers. */

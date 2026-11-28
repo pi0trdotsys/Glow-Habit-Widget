@@ -3,15 +3,23 @@ import { RefreshCw, Watch } from "lucide-react";
 import { useHabits } from "@/lib/habits/store";
 import { L, plural } from "@/lib/i18n";
 import { fmtNum } from "@/lib/habits/utils";
-import { openApp, stepsSources, syncStepsNow } from "@/lib/sensors";
-import { sourceName, unlinkedStepHabits, type StepsSource } from "@/lib/steps";
+import { openApp, requestSteps, stepsSources, stepsStatus, syncStepsNow } from "@/lib/sensors";
+import {
+  lastSeen,
+  sourceName,
+  staleSource,
+  unlinkedStepHabits,
+  type StepsSource,
+} from "@/lib/steps";
 
 const stepsWord = (n: number) => plural(n, ["krok", "kroki", "kroków"], ["step", "steps"]);
 
 /**
  * Settings → Auto-tracking, once steps are connected: which app the steps come
- * from (the band via Mi Fitness, the phone, a ring...), a "sync the band" button
- * and a one-tap link for step habits still typed in by hand.
+ * from (the band via Mi Fitness, the phone, a ring like RingConn...) with when each
+ * last wrote to Health Connect, a warning when the main one went quiet, a "sync"
+ * button that opens that app, background reads, and a one-tap link for step habits
+ * still typed in by hand.
  */
 export function StepsSources({ onMessage }: { onMessage: (m: string) => void }) {
   const habits = useHabits((s) => s.habits);
@@ -20,15 +28,18 @@ export function StepsSources({ onMessage }: { onMessage: (m: string) => void }) 
   const linkSteps = useHabits((s) => s.linkSteps);
   const [list, setList] = useState<StepsSource[] | null>(null);
   const [wearable, setWearable] = useState<{ pkg: string; label: string } | null>(null);
+  const [background, setBackground] = useState(true);
 
-  const refresh = () =>
+  const refresh = () => {
     void stepsSources().then((r) => {
       setList(r.sources);
       setWearable(r.wearable);
     });
+    void stepsStatus().then((s) => setBackground(s.background));
+  };
   useEffect(() => {
     refresh();
-    // Back from Mi Fitness: the band has (probably) synced - read again.
+    // Back from the band's / ring's app: it has (probably) synced - read again.
     const onVis = () => {
       if (document.visibilityState !== "visible") return;
       refresh();
@@ -45,6 +56,10 @@ export function StepsSources({ onMessage }: { onMessage: (m: string) => void }) 
     setTimeout(() => void syncStepsNow(), 250);
   };
   const best = list?.length ? Math.max(...list.map((s) => s.steps)) : 0;
+  const now = new Date();
+  const stale = list ? staleSource(list, source, now) : null;
+  const seen = (s: StepsSource) =>
+    s.last ? ` · ${L("zapis", "synced")} ${lastSeen(s.last, now)}` : "";
 
   return (
     <div className="mt-3 space-y-3 rounded-xl border border-border p-3" data-steps-sources>
@@ -106,7 +121,11 @@ export function StepsSources({ onMessage }: { onMessage: (m: string) => void }) 
               on={source === s.pkg}
               onPick={pickSource}
               title={sourceName(s)}
-              sub={`${fmtNum(s.steps)} ${stepsWord(s.steps)} ${L("dziś", "today")}`}
+              sub={
+                s.steps > 0
+                  ? `${fmtNum(s.steps)} ${stepsWord(s.steps)} ${L("dziś", "today")}${seen(s)}`
+                  : `${L("dziś jeszcze nic", "nothing yet today")}${seen(s)}`
+              }
             />
           ))}
           {/* The chosen app wrote nothing today (yet) - keep it visible and pickable. */}
@@ -123,12 +142,50 @@ export function StepsSources({ onMessage }: { onMessage: (m: string) => void }) 
         {list && list.length === 0 && (
           <p className="mt-2 text-xs text-muted-foreground">
             {L(
-              "Dziś jeszcze żadna aplikacja nie zapisała kroków. W Mi Fitness włącz Health Connect (Profil → Health Connect) i zsynchronizuj opaskę.",
-              "No app has written steps today yet. In Mi Fitness turn on Health Connect (Profile → Health Connect) and sync the band.",
+              "Przez ostatni tydzień żadna aplikacja nie zapisała kroków do Health Connect. W aplikacji opaski albo pierścienia włącz zapis kroków do Health Connect (Mi Fitness: Profil → Health Connect, RingConn: Me → Data Management → Health Connect) i zsynchronizuj.",
+              "No app has written steps to Health Connect in the last week. In your band's or ring's app turn on writing steps to Health Connect (Mi Fitness: Profile → Health Connect, RingConn: Me → Data Management → Health Connect) and sync.",
             )}
           </p>
         )}
       </div>
+
+      {stale && (
+        <p
+          className="rounded-lg p-2.5 text-xs leading-relaxed"
+          style={{ background: "color-mix(in oklab, var(--avoid) 10%, transparent)" }}
+          data-steps-stale={stale.pkg}
+        >
+          {L(
+            `${sourceName(stale)} nie wysłał kroków do Health Connect od ${lastSeen(stale.last ?? 0, now).replace(" temu", "")}. Szpila widzi tylko to, co tam trafi: otwórz ${sourceName(stale)} przyciskiem niżej, żeby zsynchronizował. Jeśli to się powtarza, w ustawieniach telefonu wyłącz dla ${sourceName(stale)} optymalizację baterii (Bez ograniczeń) i włącz autostart.`,
+            `${sourceName(stale)} hasn't sent steps to Health Connect since ${lastSeen(stale.last ?? 0, now).replace(" ago", "")}. Szpila only sees what lands there: open ${sourceName(stale)} with the button below so it syncs. If it keeps happening, turn off battery optimisation (No restrictions) and allow autostart for ${sourceName(stale)} in the phone's settings.`,
+          )}
+        </p>
+      )}
+
+      {!background && (
+        <div className="flex items-center gap-3" data-steps-background>
+          <p className="min-w-0 flex-1 text-xs text-muted-foreground">
+            {L(
+              "Odczyt w tle jest wyłączony: widżety i powiadomienia odświeżą kroki dopiero po otwarciu Szpili.",
+              "Background reads are off: widgets and notifications refresh steps only when you open Szpila.",
+            )}
+          </p>
+          <button
+            onClick={async () => {
+              const s = await requestSteps();
+              setBackground(s.background);
+              if (s.background)
+                onMessage(
+                  L("Kroki odświeżą się też w tle.", "Steps now refresh in the background too."),
+                );
+            }}
+            className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold"
+            style={{ backgroundColor: "var(--primary)", color: "var(--primary-foreground)" }}
+          >
+            {L("Włącz", "Turn on")}
+          </button>
+        </div>
+      )}
 
       {wearable && (
         <button
@@ -141,8 +198,8 @@ export function StepsSources({ onMessage }: { onMessage: (m: string) => void }) 
         >
           <RefreshCw size={14} />
           {L(
-            `Zsynchronizuj opaskę (${sourceName(wearable)})`,
-            `Sync the band (${sourceName(wearable)})`,
+            `Pobierz świeże kroki: otwórz ${sourceName(wearable)}`,
+            `Get fresh steps: open ${sourceName(wearable)}`,
           )}
         </button>
       )}

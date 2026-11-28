@@ -101,6 +101,8 @@ final class HabitNotifier {
     /** A jab fires if its slot passed less than this many minutes ago (MIUI delays alarms). */
     private static final int SLOT_GRACE = 60;
     private static final int ROAST_MINUTE = 20 * 60; // Sunday 20:00
+    /** How often (minutes) steps are read in the background during the day. */
+    static final int STEPS_EVERY_MIN = 15;
     private static final Random RNG = new Random();
     /** Szpila is a mean cat - mirrors SZPILA_EMOJI in szpila.ts. */
     static final String EMOJI_NORMAL = "😼";
@@ -1441,6 +1443,13 @@ final class HabitNotifier {
                 candidates.add(ScreenTime.NIGHT_END + 5);
             }
         }
+        // Steps from a band / ring: Health Connect can't tell us when they arrive, so during the
+        // day look every quarter hour instead of every hour (a cheap aggregate read).
+        boolean stepsHabit = false;
+        for (int i = 0; i < rows.length() && !stepsHabit; i++) {
+            stepsHabit = "steps".equals(rows.optJSONObject(i).optString("source"));
+        }
+        if (stepsHabit && nowMin >= wake(s) && nowMin < bedtime(s)) candidates.add((nowMin / STEPS_EVERY_MIN + 1) * STEPS_EVERY_MIN);
         for (int m : candidates) if (m > nowMin && m < next) next = m;
 
         Calendar at = (Calendar) now.clone();

@@ -138,10 +138,52 @@ object HealthSteps {
         }
     }
 
-    /** The installed wearable app to open for a sync (Mi Fitness first), or null. */
+    /** The app to open for a sync (StepsPick.syncApp: the chosen source, the main writer, Mi Fitness...). */
     @JvmStatic
-    fun wearableApp(ctx: Context): String? =
-        WEARABLE_APPS.firstOrNull { ctx.packageManager.getLaunchIntentForPackage(it) != null }
+    fun wearableApp(ctx: Context): String? = wearableApp(ctx, recent(ctx))
+
+    @JvmStatic
+    fun wearableApp(ctx: Context, recent: List<StepsPick.Source>): String? =
+        StepsPick.syncApp(source(ctx), recent, WEARABLE_APPS) {
+            it != ctx.packageName && ctx.packageManager.getLaunchIntentForPackage(it) != null
+        }
+
+    /**
+     * Apps that wrote steps in the last 7 days, with today's count and their newest record's end -
+     * so a ring that hasn't synced today (yet) still shows up, with when it last did. Most steps
+     * today first, then the most recent.
+     */
+    @JvmStatic
+    fun recent(ctx: Context): List<StepsPick.Source> {
+        if (Build.VERSION.SDK_INT < 26 || !granted(ctx)) return emptyList()
+        return try {
+            runBlocking {
+                val today = todayRange()
+                val weekStart = LocalDate.now().minusDays(6).atStartOfDay(ZoneId.systemDefault()).toInstant()
+                val week = TimeRangeFilter.between(weekStart, Instant.now())
+                val last = linkedMapOf<String, Long>()
+                var token: String? = null
+                var pages = 0
+                do {
+                    // newest first: the writers that matter are in the first pages
+                    val res = client(ctx).readRecords(
+                        ReadRecordsRequest(StepsRecord::class, week, ascendingOrder = false, pageSize = 1000, pageToken = token)
+                    )
+                    res.records.forEach {
+                        val p = it.metadata.dataOrigin.packageName
+                        val t = it.endTime.toEpochMilli()
+                        if ((last[p] ?: 0L) < t) last[p] = t
+                    }
+                    token = res.pageToken
+                    pages++
+                } while (token != null && pages < 5)
+                last.map { (p, t) -> StepsPick.Source(p, aggregate(ctx, today, setOf(DataOrigin(p))), t) }
+                    .sortedWith(compareByDescending<StepsPick.Source> { it.today }.thenByDescending { it.last })
+            }
+        } catch (_: Throwable) {
+            emptyList()
+        }
+    }
 
     private suspend fun aggregate(ctx: Context, range: TimeRangeFilter, origins: Set<DataOrigin>): Long {
         val res = client(ctx).aggregate(

@@ -674,27 +674,34 @@ public class HabitWidgetPlugin extends Plugin {
         call.resolve(ret);
     }
 
-    /** Apps writing steps today: { sources: [{pkg, label, steps}], wearable: {pkg, label} | null }. */
+    /**
+     * Apps that wrote steps in the last 7 days: { sources: [{pkg, label, steps (today), last (ms)}],
+     * wearable: {pkg, label} | null } - the app the "sync" button opens. Off the main thread.
+     */
     @PluginMethod
     public void stepsSources(PluginCall call) {
-        JSArray list = new JSArray();
-        for (kotlin.Pair<String, Long> s : HealthSteps.sources(getContext())) {
-            JSObject o = new JSObject();
-            o.put("pkg", s.getFirst());
-            o.put("label", appLabel(s.getFirst()));
-            o.put("steps", s.getSecond());
-            list.put(o);
-        }
-        JSObject ret = new JSObject();
-        ret.put("sources", list);
-        String w = HealthSteps.wearableApp(getContext());
-        if (w != null) {
-            JSObject o = new JSObject();
-            o.put("pkg", w);
-            o.put("label", appLabel(w));
-            ret.put("wearable", o);
-        }
-        call.resolve(ret);
+        getBridge().execute(() -> {
+            java.util.List<StepsPick.Source> recent = HealthSteps.recent(getContext());
+            JSArray list = new JSArray();
+            for (StepsPick.Source s : recent) {
+                JSObject o = new JSObject();
+                o.put("pkg", s.pkg);
+                o.put("label", appLabel(s.pkg));
+                o.put("steps", s.today);
+                o.put("last", s.last);
+                list.put(o);
+            }
+            JSObject ret = new JSObject();
+            ret.put("sources", list);
+            String w = HealthSteps.wearableApp(getContext(), recent);
+            if (w != null) {
+                JSObject o = new JSObject();
+                o.put("pkg", w);
+                o.put("label", appLabel(w));
+                ret.put("wearable", o);
+            }
+            call.resolve(ret);
+        });
     }
 
     // ------------------------------------------------------------------
