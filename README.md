@@ -217,6 +217,9 @@ przełącznikiem.
   naliczyło każde źródło i kiedy ostatnio coś wysłało, wybierasz jedno albo
   „automatycznie”, a przycisk otwiera aplikację, która je zapisuje. Zadanie liczone
   w tysiącach („8 × 1000”) podłączasz jednym dotknięciem, razem z historią.
+- **Kafelek w szybkich ustawieniach** „Szpila: odhacz”: następne zadanie z postępem,
+  stuknięcie odhacza jeden krok (także na zablokowanym telefonie), przytrzymanie otwiera
+  Szpilę. Dodasz go jednym przyciskiem w Ustawienia → Powiadomienia.
 - **Ręczna korekta kroków**: przytrzymaj kafelek kroków i wpisz, ile masz naprawdę.
   Ta liczba zostaje, dopóki źródło nie naliczy więcej. Gdy od 12:00 kroki stoją na zerze
   albo prawie, Szpila wyśle powiadomienie, w którym od razu wpiszesz liczbę.

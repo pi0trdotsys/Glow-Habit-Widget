@@ -19,6 +19,10 @@
             android:launchMode="singleTask"
             android:exported="true">
             <!-- No MAIN/LAUNCHER here: the launcher entry is one of the .Icon* aliases below. -->
+            <!-- Long-press on the Quick Settings tile (QuickTileService) opens Szpila. -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES" />
+            </intent-filter>
             <!-- Health Connect: "why does Szpila need steps" (Android 13 and older) -->
             <intent-filter>
                 <action android:name="androidx.health.ACTION_SHOW_PERMISSIONS_RATIONALE" />
@@ -305,6 +309,21 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-enabled night guard: detects social media apps opened after midnight (usage access) and shows a reminder to put the phone away." />
         </service>
+        <!-- Quick Settings tile: log a step of the next habit. -->
+        <service
+            android:name=".QuickTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_stat_szpila"
+            android:label="@string/qs_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.service.quicksettings.TOGGLEABLE_TILE"
+                android:value="false" />
+        </service>
+
     </application>
 
     <!-- Permissions -->

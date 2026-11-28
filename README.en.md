@@ -216,6 +216,9 @@ switch away.
   each source counted and when it last sent anything, pick one or "automatic", and a
   button opens the app that writes them. A habit counted in thousands ("8 × 1000")
   links in one tap, history included.
+- **Quick Settings tile** "Szpila: log it": the next habit with its progress, a tap logs
+  one step (on the lock screen too), a long-press opens Szpila. Add it with one button in
+  Settings → Notifications.
 - **Correct steps by hand**: hold the steps tile and type in how many you really have.
   The number stands until the source counts more. When from 12:00 steps sit at zero or
   close, Szpila sends a notification you can type the number straight into.

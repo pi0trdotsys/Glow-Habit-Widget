@@ -94,4 +94,13 @@ public class StepsPickTest {
         assertFalse(HabitNotifier.stepsNudgeDue(19 * 60, 0, 8000, 2, noon));
         assertFalse(HabitNotifier.stepsNudgeDue(21 * 60 + 40, 0, 8000, 0, 0));
     }
+
+    @Test
+    public void whatATapOnTheQuickSettingsTileDoes() throws Exception {
+        assertEquals("log", QuickTileService.actionFor(new JSONObject().put("kind", "build").put("name", "Czytanie")));
+        assertEquals("steps", QuickTileService.actionFor(new JSONObject().put("kind", "build").put("source", "steps")));
+        assertEquals("kropi", QuickTileService.actionFor(new JSONObject().put("kind", "build").put("source", Kropi.SOURCE)));
+        assertEquals("open", QuickTileService.actionFor(new JSONObject().put("kind", "avoid")));
+        assertEquals("open", QuickTileService.actionFor(null));
+    }
 }

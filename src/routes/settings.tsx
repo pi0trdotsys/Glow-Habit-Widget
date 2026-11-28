@@ -19,6 +19,7 @@ import {
   PhoneOff,
   BedDouble,
   MessageCircleHeart,
+  SquareCheck,
 } from "lucide-react";
 import {
   openUsageSettings,
@@ -35,6 +36,7 @@ import { LanguageCard } from "@/components/LanguageCard";
 import { ThemeCard } from "@/components/ThemeCard";
 import { SettingsTabs, parseTab, type SettingsTab } from "@/components/SettingsTabs";
 import { DiagnosticsLink } from "@/components/DiagnosticsLink";
+import { addQuickTile } from "@/lib/quick-tile";
 import { Toggle } from "@/components/HabitForm";
 import { AppShell } from "@/components/AppShell";
 import { useHabits } from "@/lib/habits/store";
@@ -554,6 +556,7 @@ function SettingsPage() {
             <CalendarCard onMessage={setMsg} />
 
             <WidgetsCard onMessage={setMsg} />
+            <QuickTileCard onMessage={setMsg} />
           </div>
         )}
         {tab === "data" && (
@@ -920,6 +923,56 @@ function WidgetsCard({ onMessage }: { onMessage: (m: string) => void }) {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+/** The Quick Settings tile "Szpila: odhacz": what it does + a button to add it. */
+function QuickTileCard({ onMessage }: { onMessage: (m: string) => void }) {
+  return (
+    <div className="rounded-2xl bg-card p-4" data-quick-tile>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <SquareCheck size={18} className="text-primary" />
+          <span className="font-medium">
+            {L("Kafelek w szybkich ustawieniach", "Quick Settings tile")}
+          </span>
+        </div>
+        <button
+          onClick={async () => {
+            const r = await addQuickTile();
+            onMessage(
+              r === "added"
+                ? L(
+                    "Kafelek dodany. Zsuń belkę i stuknij, by odhaczyć.",
+                    "Tile added. Pull down the shade and tap to log.",
+                  )
+                : r === "already"
+                  ? L(
+                      "Kafelek już jest w szybkich ustawieniach.",
+                      "The tile is already in Quick Settings.",
+                    )
+                  : r === "dismissed"
+                    ? L("Nie dodano kafelka.", "The tile wasn't added.")
+                    : L(
+                        "Dodaj go ręcznie: zsuń belkę, edytuj szybkie ustawienia i przeciągnij „Szpila: odhacz”.",
+                        "Add it by hand: pull down the shade, edit Quick Settings and drag in “Szpila: log it”.",
+                      ),
+            );
+          }}
+          className="shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold"
+          style={{ backgroundColor: "var(--primary)", color: "var(--primary-foreground)" }}
+          data-quick-tile-add
+        >
+          {L("Dodaj", "Add")}
+        </button>
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        {L(
+          "Pokazuje następne zadanie i postęp. Stuknięcie odhacza jeden krok (działa też na zablokowanym telefonie), przytrzymanie otwiera Szpilę. Zakazanych i dyskretnych zadań tam nie ma.",
+          "Shows the next habit and its progress. A tap logs one step (on the lock screen too), a long-press opens Szpila. Forbidden and discreet habits never show there.",
+        )}
+      </p>
     </div>
   );
 }

@@ -543,6 +543,40 @@ public class HabitWidgetPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    /**
+     * Asks the system to add the "Szpila: odhacz" Quick Settings tile (Android 13+: a system
+     * dialog, the user decides). { result: "added" | "already" | "dismissed" | "unsupported" }.
+     */
+    @PluginMethod
+    public void addQsTile(PluginCall call) {
+        JSObject ret = new JSObject();
+        if (Build.VERSION.SDK_INT < 33) {
+            ret.put("result", "unsupported");
+            call.resolve(ret);
+            return;
+        }
+        try {
+            android.app.StatusBarManager sbm = getContext().getSystemService(android.app.StatusBarManager.class);
+            sbm.requestAddTileService(
+                new android.content.ComponentName(getContext(), QuickTileService.class),
+                getContext().getString(R.string.qs_tile_label),
+                android.graphics.drawable.Icon.createWithResource(getContext(), R.drawable.ic_stat_szpila),
+                getContext().getMainExecutor(),
+                code -> {
+                    String r = code == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED ? "added"
+                        : code == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED ? "already"
+                        : code == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED ? "dismissed"
+                        : "unsupported";
+                    JSObject o = new JSObject();
+                    o.put("result", r);
+                    call.resolve(o);
+                });
+        } catch (Exception e) {
+            ret.put("result", "unsupported");
+            call.resolve(ret);
+        }
+    }
+
     /** "Diagnostyka": the whole report (Diagnostics.report), off the main thread. */
     @PluginMethod
     public void diagnostics(PluginCall call) {
