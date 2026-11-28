@@ -1,0 +1,26 @@
+# Szpila's own Ollama (a user service: systemctl --user). The host's Ollama may run with a
+# 4-bit KV cache for bigger models (OLLAMA_KV_CACHE_TYPE=q4_0), which turns a small model like
+# Bielik 4.5B into gibberish - so Szpila gets its own instance: same binary, same model files
+# (read only, never pruned), q8_0 KV cache, on 127.0.0.1:11435 (the coach's OLLAMA_URL).
+#
+#   mkdir -p ~/.config/systemd/user && cp szpila-ollama.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now szpila-ollama
+#   (with "loginctl enable-linger" it also runs without a login, after a reboot)
+[Unit]
+Description=Ollama for the Szpila coach (own KV cache settings)
+After=network-online.target
+
+[Service]
+ExecStart=/usr/local/bin/ollama serve
+Environment=OLLAMA_HOST=127.0.0.1:11435
+Environment=OLLAMA_MODELS=/usr/share/ollama/.ollama/models
+Environment=OLLAMA_NOPRUNE=1
+Environment=OLLAMA_KV_CACHE_TYPE=q8_0
+Environment=OLLAMA_FLASH_ATTENTION=1
+Environment=OLLAMA_NUM_PARALLEL=1
+Environment=OLLAMA_MAX_LOADED_MODELS=1
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

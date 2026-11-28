@@ -34,7 +34,12 @@ aplikacja zostaje przy własnym tekście. W logach są tylko kody powodów, nigd
    z danymi tunelu do `cloudflared/creds.json`, utwórz `cloudflared/config.yml` (ingress:
    twoja-domena → `http://127.0.0.1:8790`) i `cloudflared tunnel route dns szpila twoja-domena`.
 
-4. `docker compose up -d --build`
+4. Własna Ollama dla Szpili ([szpila-ollama.service](szpila-ollama.service)): ten sam program
+   i te same pliki modeli, ale z pamięcią kontekstu `q8_0` na `127.0.0.1:11435`. Systemowa
+   Ollama może mieć `OLLAMA_KV_CACHE_TYPE=q4_0` (pod większe modele), a przy tym mały Bielik
+   pisze bełkot. Instalacja jest opisana w nagłówku pliku (`systemctl --user`).
+
+5. `docker compose up -d --build`
 
 5. W aplikacji: Ustawienia → Powiadomienia → Podsumowanie dnia → „Komentarz z własnego serwera
    AI”: adres `https://twoja-domena` i token.

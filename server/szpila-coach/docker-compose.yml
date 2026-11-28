@@ -6,8 +6,11 @@ services:
     image: szpila-coach
     container_name: szpila-coach
     restart: unless-stopped
-    network_mode: host # listens on 127.0.0.1:8790 only; reaches Ollama on 172.17.0.1:11434
+    network_mode: host # listens on 127.0.0.1:8790 only
     env_file: .env
+    environment:
+      # Szpila's own Ollama (szpila-ollama.service): the host's one may use a 4-bit KV cache
+      OLLAMA_URL: http://127.0.0.1:11435
     read_only: true
     mem_limit: 128m
 

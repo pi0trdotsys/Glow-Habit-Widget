@@ -67,15 +67,16 @@ TASK = {
         "Jest niedziela wieczór. Na podstawie danych o tygodniu piszesz komentarz: 2 albo 3 krótkie "
         "zdania. Oceń tydzień i porównaj z poprzednim zgodnie z danymi, nazwij to, co szło "
         "najsłabiej, i daj jedną konkretną radę na przyszły tydzień. Ton musi pasować do oceny. "
-        "Jeśli podano, co radziłaś tydzień temu, zacznij od rozliczenia tej rady: czy podziałała, "
-        "wolno ci podać te dwie liczby z danych."
+        "Jeśli podano, co radziłaś tydzień temu, pierwsze zdanie musi to rozliczyć: nazwij ten "
+        "nawyk i powiedz, czy rada zadziałała, wolno ci podać liczby z danych (np. dwa z trzech "
+        "zamiast zera)."
     ),
     ("week", "en"): (
         "It's Sunday evening. From the facts about the week write a comment: 2 or 3 short sentences. "
         "Judge the week and compare it with the one before, as the facts say, name what went "
         "worst and give one concrete tip for next week. The tone has to match the verdict. If "
-        "the facts say what you advised last week, start by settling it: did it work; you may "
-        "use those two numbers from the facts."
+        "the facts say what you advised last week, the first sentence must settle it: name that "
+        "habit and say whether the advice worked; you may use the numbers from the facts."
     ),
     ("forecast", "pl"): (
         "Jest rano. Piszesz prognozę na dziś: 2 albo 3 krótkie zdania. Powiedz, który nawyk dziś "
@@ -161,14 +162,14 @@ EXAMPLES = {
 
 # Week with last week's advice to settle; forecast with a plan B.
 EXAMPLE_MEMORY = {
-    "pl": ("Imię: Ola. Ton: łagodny. Ocena tygodnia: średni, lepiej niż poprzedni. Najlepiej szło: "
-           "woda. Najsłabiej: czytanie. Wpadki: brak. Tydzień temu radziłaś: „Siłownia leżała, umów "
-           "się z nią na dwa konkretne dni.” Efekt: siłownia 2 z 3 razy (tydzień wcześniej 0 z 3).",
+    "pl": ("Imię: Ola. Ton: łagodny. Tydzień temu radziłaś: „Siłownia leżała, umów się z nią na dwa "
+           "konkretne dni.” Efekt: siłownia 2 z 3 razy (tydzień wcześniej 0 z 3). Ocena tygodnia: "
+           "średni, lepiej niż poprzedni. Najlepiej szło: woda. Najsłabiej: czytanie. Wpadki: brak.",
            "Ola, rada z siłownią zadziałała, 2 z 3 zamiast zera to konkretny skok. Teraz kuleje "
            "czytanie, więc w przyszłym tygodniu daj mu dziesięć minut przed snem."),
-    "en": ("Name: Ola. Tone: gentle. Verdict on the week: average, better than the week before. Went "
-           "best: water. Went worst: reading. Slips: none. Last week you advised: \"The gym was "
-           "flat, book it for two fixed days.\" Effect: gym 2 of 3 times (the week before 0 of 3).",
+    "en": ("Name: Ola. Tone: gentle. Last week you advised: \"The gym was flat, book it for two "
+           "fixed days.\" Effect: gym 2 of 3 times (the week before 0 of 3). Verdict on the week: "
+           "average, better than the week before. Went best: water. Went worst: reading. Slips: none.",
            "Ola, the gym tip worked, 2 of 3 instead of zero is a real jump. Now reading limps, so "
            "next week give it ten minutes before bed."),
 }
@@ -382,13 +383,12 @@ def facts_text(kind: str, f: dict, lang: str) -> str:
         best, worst = clean_list(f.get("best"), 3), clean_list(f.get("worst"), 3)
         memory = memory_text(f, lang)
         if en:
-            return (f"Name: {name or 'none'}. Tone: {tone(f, lang)}. Verdict on the week: "
+            return (f"Name: {name or 'none'}. Tone: {tone(f, lang)}.{memory} Verdict on the week: "
                     f"{verdict(pct, lang)}, {cmp}. Went best: {', '.join(best) or 'nothing'}. "
-                    f"Went worst: {', '.join(worst) or 'nothing'}. Slips: {few(f.get('slips'), lang)}."
-                    f"{memory}")
-        return (f"Imię: {name or 'brak'}. Ton: {tone(f, lang)}. Ocena tygodnia: {verdict(pct, lang)}, "
+                    f"Went worst: {', '.join(worst) or 'nothing'}. Slips: {few(f.get('slips'), lang)}.")
+        return (f"Imię: {name or 'brak'}. Ton: {tone(f, lang)}.{memory} Ocena tygodnia: {verdict(pct, lang)}, "
                 f"{cmp}. Najlepiej szło: {', '.join(best) or 'nic'}. Najsłabiej: "
-                f"{', '.join(worst) or 'nic'}. Wpadki: {few(f.get('slips'), lang)}.{memory}")
+                f"{', '.join(worst) or 'nic'}. Wpadki: {few(f.get('slips'), lang)}.")
     if kind == "forecast":
         try:
             wd = int(f.get("wd", 0)) % 7
@@ -545,6 +545,15 @@ def example_for(kind: str, lang: str, pct: int | None):
     return min(ex, key=lambda e: abs((e[0] or 0) - pct))
 
 
+def settles(text: str, f: dict) -> bool:
+    """The week's comment names last week's focus habit (when there was one)."""
+    fo = focus_of(f)
+    if not fo:
+        return True
+    stem = fo[0].lower()[: max(4, len(fo[0]) - 2)]  # "siłowni", "siłownią" -> "siłown"
+    return stem in text.lower()
+
+
 def comment(f: dict) -> str | None:
     lang = "en" if f.get("lang") == "en" else "pl"
     kind = f.get("kind") if f.get("kind") in KINDS else "day"
@@ -570,6 +579,8 @@ def comment(f: dict) -> str | None:
                 break
             raw = ollama_chat(messages, temperature, tokens)
             ok, why = acceptable(raw, lang, pct, names, kind, clean_name(f), allowed_numbers(kind, f))
+            if ok and kind == "week" and not settles(ok, f):
+                ok, why = None, "forgot-last-week"
             print(f"{kind} try {i}: {why}", flush=True)  # reason codes only, never the text
             if ok:
                 return ok
