@@ -45,9 +45,11 @@ function ReportPage() {
   const completions = useHabits((s) => s.completions);
   const r = weeklyReport(habits, completions);
   const nightReports = useHabits((s) => s.nightReports);
+  // sleep from the band / ring (Health Connect), also on phones without screen-time access
+  const sleepLog = useHabits((s) => s.sleepLog);
   const insights = [
     ...habitInsights(habits, completions),
-    ...sleepInsights(habits, completions, nightReports),
+    ...sleepInsights(habits, completions, nightReports, 60, new Date(), sleepLog),
   ]
     .sort((a, b) => b.strength - a.strength)
     .slice(0, 5);

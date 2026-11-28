@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Completion, Habit, HabitColor, HabitSchedule } from "./types";
 import type { FaceId, HumorId } from "./gamification";
-import type { NightReport } from "@/lib/sensors";
+import type { NightReport, NightSleep } from "@/lib/sensors";
 import { loadEnglishLines, setHumor } from "./szpila";
 import { detectLang, getLang, L, setLang, type Lang } from "@/lib/i18n";
 import { isThemePref, type ThemePref } from "@/lib/theme";
@@ -208,6 +208,12 @@ interface HabitsState {
   /** "Rachunek za noc" per night (habit day of the evening). */
   nightReports: Record<string, NightReport>;
   mergeNightReports: (r: Record<string, NightReport>) => void;
+  /**
+   * The band's / ring's sleep per night straight from Health Connect (no screen-time access
+   * needed), filed like nightReports; feeds the sleep insights. ~120 nights.
+   */
+  sleepLog: Record<string, NightSleep>;
+  mergeSleepLog: (m: Record<string, NightSleep>) => void;
   /** Social media minutes per day (05:00 .. bedtime), from the native guard. */
   daySocial: Record<string, number>;
   mergeDaySocial: (m: Record<string, number>) => void;
@@ -501,6 +507,22 @@ export const useHabits = create<HabitsState>()(
           const keys = Object.keys(next).sort();
           for (const k of keys.slice(0, Math.max(0, keys.length - 120))) delete next[k];
           return { nightReports: next };
+        }),
+      sleepLog: {},
+      mergeSleepLog: (m) =>
+        set((s) => {
+          const next = { ...s.sleepLog };
+          let changed = false;
+          for (const [k, v] of Object.entries(m)) {
+            if (!v || typeof v.minutes !== "number" || v.minutes < 0) continue;
+            if (next[k]?.minutes === v.minutes && next[k]?.start === v.start) continue;
+            next[k] = v;
+            changed = true;
+          }
+          if (!changed) return {};
+          const keys = Object.keys(next).sort();
+          for (const k of keys.slice(0, Math.max(0, keys.length - 120))) delete next[k];
+          return { sleepLog: next };
         }),
       daySocial: {},
       mergeDaySocial: (m) =>

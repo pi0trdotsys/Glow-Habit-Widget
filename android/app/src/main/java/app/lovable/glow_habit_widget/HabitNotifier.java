@@ -74,6 +74,7 @@ final class HabitNotifier {
     static final String ACTION_SNOOZE = "app.lovable.glow_habit_widget.SNOOZE";
     static final String ACTION_Y_CLEAN = "app.lovable.glow_habit_widget.YESTERDAY_CLEAN";
     static final String ACTION_Y_SLIP = "app.lovable.glow_habit_widget.YESTERDAY_SLIP";
+    static final String ACTION_PLAN_B = "app.lovable.glow_habit_widget.PLAN_B";
     static final String EXTRA_CANCEL_ID = "cancelId";
 
     private static final String PREFS = "loop_notifier";
@@ -1118,8 +1119,28 @@ final class HabitNotifier {
         String facts = forecastFacts(c, report);
         if (facts == null) return false;
         own(c).edit().putString(KEY_LAST_FORECAST, WidgetShared.today()).apply();
-        CoachJob.schedule(c, "forecast", title, base, "", facts);
+        CoachJob.schedule(c, "forecast", title, base, planBId(facts), facts);
         return true;
+    }
+
+    /** The plan B habit's id from the coach facts ("" = none). */
+    static String planBId(String facts) {
+        try {
+            JSONObject b = new JSONObject(facts).optJSONObject("planB");
+            return b != null ? b.optString("id", "") : "";
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** "✓ Plan B: Czytanie" on a notification (`cancelId` 0 = the notification stays). */
+    private static void addPlanB(Context c, NotificationCompat.Builder b, String habitId, int cancelId) {
+        JSONObject h = habitId == null || habitId.isEmpty() ? null : WidgetShared.row(c, habitId);
+        if (h == null || !WidgetShared.planBOk(h)) return;
+        String min = WidgetShared.planBLabel(h);
+        boolean en = WidgetShared.en(c);
+        b.addAction(0, "✓ Plan B: " + (min.isEmpty() ? h.optString("name") : min),
+            action(c, ACTION_PLAN_B, habitId, cancelId, 7282));
     }
 
     /** The coach's facts for today's forecast, or null with no risk and no plan. */
@@ -1144,17 +1165,20 @@ final class HabitNotifier {
      * The coach's forecast: kept for the app, swapped into the night bill if it's still there
      * (`title` set = it came with the bill), else its own notification.
      */
-    static void coachForecast(Context c, String title, String comment, String base) {
+    static void coachForecast(Context c, String title, String comment, String base, String planB) {
         String text = coachText(comment);
         try {
-            own(c).edit().putString(KEY_FORECAST_AI,
-                new JSONObject().put("day", WidgetShared.today()).put("text", text).toString()).apply();
+            own(c).edit().putString(KEY_FORECAST_AI, new JSONObject().put("day", WidgetShared.today())
+                .put("text", text).put("planB", planB == null ? "" : planB).toString()).apply();
         } catch (Exception ignored) {
         }
         if (!canNotify(c)) return;
         if (!title.isEmpty()) {
             if (isShowing(c, ID_BILL)) {
-                post(c, ID_BILL, billBuilder(c, title, base + "\n\n🔮 " + text).setSilent(true).setOnlyAlertOnce(true));
+                NotificationCompat.Builder bill = billBuilder(c, title, base + "\n\n🔮 " + text)
+                    .setSilent(true).setOnlyAlertOnce(true);
+                addPlanB(c, bill, planB, 0);
+                post(c, ID_BILL, bill);
             }
             return;
         }
@@ -1168,6 +1192,7 @@ final class HabitNotifier {
             .setAutoCancel(true);
         PendingIntent openApp = WidgetShared.openAppIntent(c, 7281, "/");
         if (openApp != null) b.setContentIntent(openApp);
+        addPlanB(c, b, planB, ID_FORECAST);
         post(c, ID_FORECAST, b);
     }
 
@@ -1242,7 +1267,7 @@ final class HabitNotifier {
         saveRecap(c, "week", title, whole, false);
         JSONObject summary = state.optJSONObject("summary");
         String facts = weekFacts(wk, state.optString("userName", ""),
-            summary != null ? summary.optString("level", "hard") : "hard", en);
+            summary != null ? summary.optString("level", "hard") : "hard", en, lastWeekComment(recaps(c), WidgetShared.today()));
         return new String[]{title, stats, whole, facts};
     }
 
@@ -1301,8 +1326,27 @@ final class HabitNotifier {
         return b.toString();
     }
 
-    /** What the coach server gets for the week (names and words, no discreet habits). Pure. */
+    /**
+     * Last week's AI comment (the one before `today`, from the recap history), without the 🤖 -
+     * the coach settles its own advice with it ("pamięć coacha"). "" when there's none. Pure.
+     */
+    static String lastWeekComment(JSONArray log, String today) {
+        for (int i = 0; log != null && i < log.length(); i++) {
+            JSONObject r = log.optJSONObject(i);
+            if (r == null || !"week".equals(r.optString("kind")) || today.equals(r.optString("day"))) continue;
+            if (!r.optBoolean("ai")) return "";
+            String first = r.optString("text").split("\n\n")[0].trim();
+            return first.startsWith("🤖") ? first.substring("🤖".length()).trim() : "";
+        }
+        return "";
+    }
+
     static String weekFacts(JSONObject wk, String name, String level, boolean en) {
+        return weekFacts(wk, name, level, en, "");
+    }
+
+    /** What the coach server gets for the week (names and words, no discreet habits). Pure. */
+    static String weekFacts(JSONObject wk, String name, String level, boolean en, String lastComment) {
         JSONObject f = new JSONObject();
         try {
             f.put("kind", "week").put("lang", en ? "en" : "pl").put("name", name == null ? "" : name)
@@ -1312,6 +1356,12 @@ final class HabitNotifier {
                     .put("best", new JSONArray(names(wk.optJSONArray("best"))))
                     .put("worst", new JSONArray(names(wk.optJSONArray("worst"))));
                 if (wk.has("prev") && !wk.isNull("prev")) f.put("prev", wk.optInt("prev"));
+                // last week's focus habit and how it went since (coach-facts.ts)
+                JSONObject focus = wk.optJSONObject("focus");
+                if (focus != null) {
+                    f.put("focus", focus);
+                    if (lastComment != null && !lastComment.isEmpty()) f.put("lastComment", lastComment);
+                }
             }
         } catch (Exception ignored) {
         }

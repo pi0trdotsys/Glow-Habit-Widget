@@ -448,6 +448,41 @@ final class WidgetShared {
         return amount(h) < (min > 0 ? Math.min(min, target(h)) : target(h));
     }
 
+    /**
+     * Can this row take a "plan B" (its minimum version logged by hand from a notification)?
+     * A build habit still below its minimum that the app doesn't count by itself (steps, Kropi's
+     * water, app minutes, screen time). Pure.
+     */
+    static boolean planBOk(JSONObject h) {
+        if (h == null || isAvoid(h) || isAutoScreen(h) || Kropi.isKropi(h) || AppMinutes.isApps(h)) return false;
+        if ("steps".equals(h.optString("source"))) return false;
+        return amount(h) < planBAmount(h);
+    }
+
+    /** What "plan B" logs: the minimum (or the whole goal of a single check). Pure. */
+    static int planBAmount(JSONObject h) {
+        int min = h.optInt("minimum", 0);
+        return min > 0 ? Math.min(min, target(h)) : target(h);
+    }
+
+    /** "5 min", "2 szklanki" - the minimum in words, "" for a single check. Pure. */
+    static String planBLabel(JSONObject h) {
+        int min = h.optInt("minimum", 0);
+        if (min <= 0 || min >= target(h)) return "";
+        return (min + " " + unit(h, min)).trim();
+    }
+
+    /** "✓ Plan B": logs the minimum for today (a check habit: done). */
+    static boolean applyPlanB(Context context, String habitId) {
+        return edit(context, habitId, (h, date) -> {
+            if (!planBOk(h)) return null;
+            int v = planBAmount(h);
+            h.put("amount", v);
+            h.put("done", v >= target(h));
+            return new JSONObject().put("amount", v);
+        });
+    }
+
     /** Today is still a rescue day for this row (flag set and the minimum not reached yet). */
     static boolean rescueNow(JSONObject h) {
         if (h == null || !h.optBoolean("rescue", false)) return false;

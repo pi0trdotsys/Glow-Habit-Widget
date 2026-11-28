@@ -197,4 +197,46 @@ public class DaySummaryTest {
         assertEquals("Siłownia", f.getJSONArray("plan").getString(0));
         assertFalse(f.toString().contains("Sekret"));
     }
+
+    @Test
+    public void planBLogsTheMinimumOnlyWhereTheAppDoesNotCountItself() throws Exception {
+        JSONObject read = build("r", "Czytanie", 0, 20).put("unit", "min").put("minimum", 5);
+        assertTrue(WidgetShared.planBOk(read));
+        assertEquals(5, WidgetShared.planBAmount(read));
+        assertEquals("5 min", WidgetShared.planBLabel(read));
+        JSONObject gym = build("g", "Siłownia", 0, 1); // a single check: the whole goal, no label
+        assertTrue(WidgetShared.planBOk(gym));
+        assertEquals(1, WidgetShared.planBAmount(gym));
+        assertEquals("", WidgetShared.planBLabel(gym));
+        assertFalse(WidgetShared.planBOk(build("s", "Kroki", 0, 8000).put("source", "steps")));
+        assertFalse(WidgetShared.planBOk(avoid("f", "Fast food", "pending")));
+        assertFalse(WidgetShared.planBOk(build("r2", "Czytanie", 6, 20).put("minimum", 5))); // minimum reached
+        // the forecast offers it for the riskiest habit that can take one
+        Forecast.Item steps = new Forecast.Item("s", 0.8, "x");
+        Forecast.Item rd = new Forecast.Item("r", 0.7, "y");
+        JSONArray rows = new JSONArray().put(build("s", "Kroki", 0, 8000).put("source", "steps")).put(read);
+        JSONObject f = new JSONObject(Forecast.coachFacts(java.util.Arrays.asList(steps, rd), rows, 2, "Piotr", "hard", false));
+        assertEquals("Czytanie", f.getJSONObject("planB").getString("name"));
+        assertEquals("5 min", f.getJSONObject("planB").getString("minimum"));
+        assertEquals("r", HabitNotifier.planBId(f.toString()));
+        assertEquals("", HabitNotifier.planBId("{}"));
+    }
+
+    @Test
+    public void theCoachRemembersLastWeeksAdvice() throws Exception {
+        JSONArray log = new JSONArray()
+            .put(new JSONObject().put("day", "2026-11-22").put("kind", "day").put("text", "🤖 dzień"))
+            .put(new JSONObject().put("day", "2026-11-15").put("kind", "week").put("ai", true)
+                .put("text", "🤖 Piotr, siłownia leżała. Umów się z nią na dwa dni.\n\n📊 40%"));
+        assertEquals("Piotr, siłownia leżała. Umów się z nią na dwa dni.", HabitNotifier.lastWeekComment(log, "2026-11-22"));
+        // today's own week recap is not "last week"; a plain (no AI) one says nothing
+        JSONArray plain = new JSONArray().put(new JSONObject().put("day", "2026-11-15").put("kind", "week").put("ai", false).put("text", "📊 40%"));
+        assertEquals("", HabitNotifier.lastWeekComment(plain, "2026-11-22"));
+        JSONObject wk = new JSONObject().put("pct", 55).put("focus",
+            new JSONObject().put("name", "Siłownia").put("done", 2).put("due", 3).put("prevDone", 0).put("prevDue", 3));
+        JSONObject f = new JSONObject(HabitNotifier.weekFacts(wk, "Piotr", "hard", false, "Umów się z siłownią."));
+        assertEquals(2, f.getJSONObject("focus").getInt("done"));
+        assertEquals("Umów się z siłownią.", f.getString("lastComment"));
+        assertFalse(new JSONObject(HabitNotifier.weekFacts(new JSONObject().put("pct", 50), "", "hard", false, "x")).has("lastComment"));
+    }
 }

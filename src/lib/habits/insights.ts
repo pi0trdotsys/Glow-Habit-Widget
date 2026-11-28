@@ -18,7 +18,7 @@ import {
   unitLabel,
 } from "./utils";
 import { isEn } from "@/lib/i18n";
-import type { NightReport } from "@/lib/sensors";
+import type { NightReport, NightSleep } from "@/lib/sensors";
 import { fmtSleep } from "@/lib/night";
 
 export interface Insight {
@@ -202,15 +202,32 @@ const MIN_SLEEP_DIFF = 20;
 interface SleepNight {
   key: string;
   minutes: number;
-  social: number;
+  /** Social minutes after midnight, null = unknown (no night bill that night). */
+  social: number | null;
 }
 
-function sleepNights(reports: Record<string, NightReport>, days: number, now: Date): SleepNight[] {
+/**
+ * Nights with sleep: from the night bills and from the sleep log (Health Connect history, see
+ * syncSleep) - a bill's own sleep wins. Social minutes only where a bill knows them (null else).
+ */
+function sleepNights(
+  reports: Record<string, NightReport>,
+  days: number,
+  now: Date,
+  log: Record<string, NightSleep> = {},
+): SleepNight[] {
   const since = todayKey(addDays(now, -days));
   const todayK = todayKey(now);
-  return Object.values(reports)
-    .filter((r) => r.date >= since && r.date < todayK && r.sleep && r.sleep.minutes >= 0)
-    .map((r) => ({ key: r.date, minutes: r.sleep!.minutes, social: r.social ?? 0 }));
+  const keys = new Set([...Object.keys(reports), ...Object.keys(log)]);
+  const out: SleepNight[] = [];
+  for (const k of keys) {
+    if (k < since || k >= todayK) continue;
+    const r = reports[k];
+    const sleep = r?.sleep && r.sleep.minutes >= 0 ? r.sleep : log[k];
+    if (!sleep || sleep.minutes < 0) continue;
+    out.push({ key: k, minutes: sleep.minutes, social: r?.granted ? (r.social ?? 0) : null });
+  }
+  return out.sort((a, b) => a.key.localeCompare(b.key));
 }
 
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
@@ -225,12 +242,13 @@ export function sleepInsights(
   reports: Record<string, NightReport>,
   days = 60,
   now = new Date(),
+  log: Record<string, NightSleep> = {},
 ): Insight[] {
-  const nights = sleepNights(reports, days, now);
+  const nights = sleepNights(reports, days, now, log);
   const out: Insight[] = [];
 
   // 1) Scrolling after midnight vs how long you sleep.
-  const scrolled = nights.filter((n) => n.social > 0).map((n) => n.minutes);
+  const scrolled = nights.filter((n) => n.social != null && n.social > 0).map((n) => n.minutes);
   const clean = nights.filter((n) => n.social === 0).map((n) => n.minutes);
   if (scrolled.length >= MIN_NIGHTS_PER_SIDE && clean.length >= MIN_NIGHTS_PER_SIDE) {
     const bad = mean(scrolled);

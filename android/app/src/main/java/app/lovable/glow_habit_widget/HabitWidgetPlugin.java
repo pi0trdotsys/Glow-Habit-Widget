@@ -416,7 +416,8 @@ public class HabitWidgetPlugin extends Plugin {
     public void testForecast(PluginCall call) {
         final android.content.Context c = getContext();
         final String[] r = HabitNotifier.testForecast(c);
-        runCoachTest(call, c, r, "forecast", "", "", "", r.length > 1 ? r[1] : "");
+        String facts = r.length > 1 ? r[1] : "";
+        runCoachTest(call, c, r, "forecast", "", "", HabitNotifier.planBId(facts), facts);
     }
 
     /** Today's forecast from the coach: { day, text } or {} (the app's "Prognoza na dziś"). */
@@ -427,8 +428,30 @@ public class HabitWidgetPlugin extends Plugin {
         if (o != null) {
             ret.put("day", o.optString("day"));
             ret.put("text", o.optString("text"));
+            ret.put("planB", o.optString("planB", ""));
         }
         call.resolve(ret);
+    }
+
+    /**
+     * The band's / ring's sleep for the last `days` nights straight from Health Connect (no
+     * screen-time access needed): { nights: { "yyyy-MM-dd": {start, end, minutes, ...} } }.
+     */
+    @PluginMethod
+    public void sleepHistory(PluginCall call) {
+        int days = Math.max(1, Math.min(90, call.getInt("days", 60)));
+        getBridge().execute(() -> {
+            JSObject nights = new JSObject();
+            try {
+                for (java.util.Map.Entry<String, org.json.JSONObject> e : HealthSleep.history(getContext(), days).entrySet()) {
+                    nights.put(e.getKey(), new JSObject(e.getValue().toString()));
+                }
+            } catch (Exception ignored) {
+            }
+            JSObject ret = new JSObject();
+            ret.put("nights", nights);
+            call.resolve(ret);
+        });
     }
 
     /** Keeps a forecast the app asked for itself, so the morning job doesn't ask again. */

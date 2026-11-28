@@ -41,8 +41,30 @@ object HealthSleep {
         }
     }
 
+    /**
+     * The last `days` nights at once (one read), filed like NightStats.report: the night under
+     * date D is the one in SleepCalc.window(D's midnight). Only nights with sleep. Blocking.
+     */
+    @JvmStatic
+    fun history(ctx: Context, days: Int): Map<String, JSONObject> {
+        if (Build.VERSION.SDK_INT < 26 || !granted(ctx)) return emptyMap()
+        return try {
+            val oldest = NightStats.dayStart(days)
+            val sessions = runBlocking { read(ctx, SleepCalc.window(oldest)[0] - 12 * SleepCalc.HOUR, System.currentTimeMillis(), 8) }
+            val out = linkedMapOf<String, JSONObject>()
+            for (d in 1..days) {
+                SleepCalc.night(sessions, NightStats.dayStart(d), SleepCalc.AUTO)?.let {
+                    out[WidgetShared.dateKey(d)] = SleepCalc.toJson(it)
+                }
+            }
+            out
+        } catch (_: Throwable) {
+            emptyMap()
+        }
+    }
+
     @androidx.annotation.RequiresApi(26)
-    private suspend fun read(ctx: Context, from: Long, to: Long): List<SleepCalc.Session> {
+    private suspend fun read(ctx: Context, from: Long, to: Long, maxPages: Int = 3): List<SleepCalc.Session> {
         val client = HealthConnectClient.getOrCreate(ctx)
         val range = TimeRangeFilter.between(Instant.ofEpochMilli(from), Instant.ofEpochMilli(to))
         val out = ArrayList<SleepCalc.Session>()
@@ -67,7 +89,7 @@ object HealthSleep {
             }
             token = res.pageToken
             pages++
-        } while (token != null && pages < 3)
+        } while (token != null && pages < maxPages)
         return out
     }
 }

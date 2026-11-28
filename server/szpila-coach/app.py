@@ -66,22 +66,30 @@ TASK = {
     ("week", "pl"): (
         "Jest niedziela wieczór. Na podstawie danych o tygodniu piszesz komentarz: 2 albo 3 krótkie "
         "zdania. Oceń tydzień i porównaj z poprzednim zgodnie z danymi, nazwij to, co szło "
-        "najsłabiej, i daj jedną konkretną radę na przyszły tydzień. Ton musi pasować do oceny."
+        "najsłabiej, i daj jedną konkretną radę na przyszły tydzień. Ton musi pasować do oceny. "
+        "Jeśli podano, co radziłaś tydzień temu, zacznij od rozliczenia tej rady: czy podziałała, "
+        "wolno ci podać te dwie liczby z danych."
     ),
     ("week", "en"): (
         "It's Sunday evening. From the facts about the week write a comment: 2 or 3 short sentences. "
         "Judge the week and compare it with the one before, as the facts say, name what went "
-        "worst and give one concrete tip for next week. The tone has to match the verdict."
+        "worst and give one concrete tip for next week. The tone has to match the verdict. If "
+        "the facts say what you advised last week, start by settling it: did it work; you may "
+        "use those two numbers from the facts."
     ),
     ("forecast", "pl"): (
-        "Jest rano. Piszesz prognozę na dziś: dokładnie 2 krótkie zdania. Powiedz, który nawyk dziś "
+        "Jest rano. Piszesz prognozę na dziś: 2 albo 3 krótkie zdania. Powiedz, który nawyk dziś "
         "jest zagrożony i dlaczego (tylko z danych), i daj jedną konkretną radę na dziś. Jeśli "
-        "ryzyka nie ma, krótko zmotywuj do planu na dziś."
+        "podano plan B, ostatnie zdanie to plan B: wersja minimum tego nawyku na gorszy dzień "
+        "(podane minimum albo, gdy go nie ma, coś bardzo małego zamiast, np. kilka przysiadów "
+        "zamiast siłowni). Jeśli ryzyka nie ma, krótko zmotywuj do planu na dziś."
     ),
     ("forecast", "en"): (
-        "It's morning. You write today's forecast: exactly 2 short sentences. Say which habit is at "
-        "risk today and why (from the facts only) and give one concrete tip for today. If there's "
-        "no risk, briefly push for today's plan."
+        "It's morning. You write today's forecast: 2 or 3 short sentences. Say which habit is at "
+        "risk today and why (from the facts only) and give one concrete tip for today. If a plan B "
+        "is given, the last sentence is the plan B: the minimum version of that habit for a bad "
+        "day (the given minimum or, without one, something tiny instead, like a few squats "
+        "instead of the gym). If there's no risk, briefly push for today's plan."
     ),
 }
 
@@ -151,8 +159,33 @@ EXAMPLES = {
     ],
 }
 
+# Week with last week's advice to settle; forecast with a plan B.
+EXAMPLE_MEMORY = {
+    "pl": ("Imię: Ola. Ton: łagodny. Ocena tygodnia: średni, lepiej niż poprzedni. Najlepiej szło: "
+           "woda. Najsłabiej: czytanie. Wpadki: brak. Tydzień temu radziłaś: „Siłownia leżała, umów "
+           "się z nią na dwa konkretne dni.” Efekt: siłownia 2 z 3 razy (tydzień wcześniej 0 z 3).",
+           "Ola, rada z siłownią zadziałała, 2 z 3 zamiast zera to konkretny skok. Teraz kuleje "
+           "czytanie, więc w przyszłym tygodniu daj mu dziesięć minut przed snem."),
+    "en": ("Name: Ola. Tone: gentle. Verdict on the week: average, better than the week before. Went "
+           "best: water. Went worst: reading. Slips: none. Last week you advised: \"The gym was "
+           "flat, book it for two fixed days.\" Effect: gym 2 of 3 times (the week before 0 of 3).",
+           "Ola, the gym tip worked, 2 of 3 instead of zero is a real jump. Now reading limps, so "
+           "next week give it ten minutes before bed."),
+}
+EXAMPLE_PLAN_B = {
+    "pl": ("Imię: Ola. Ton: łagodny. Dziś: wtorek. Zagrożone: siłownia (po krótkim śnie). Plan na "
+           "dziś: woda, siłownia, czytanie. Plan B dla: siłownia (minimum: brak).",
+           "Ola, po krótkim śnie siłownia dziś łatwo wypadnie. Zrób trening przed południem, póki "
+           "masz jeszcze siłę. A jeśli nie dasz rady, plan B: kilka przysiadów w domu i seria żyje."),
+    "en": ("Name: Ola. Tone: gentle. Today: Tuesday. At risk: gym (after a short sleep). Today's plan: "
+           "water, gym, reading. Plan B for: gym (minimum: none).",
+           "Ola, after a short sleep the gym is easy to skip today. Train before noon while you "
+           "still have the energy. And if you can't, plan B: a few squats at home and the streak "
+           "lives."),
+}
+
 # Per kind: how many sentences and characters (the comment goes into a notification), tokens.
-SHAPE = {"day": (2, 240, 120), "week": (3, 320, 170), "forecast": (2, 260, 130)}
+SHAPE = {"day": (2, 240, 120), "week": (3, 340, 180), "forecast": (3, 320, 160)}
 
 # Polish gendered past forms: "zrobiłeś", "byłaś", "coś ty odpierdolił".
 GENDERED = re.compile(r"\w+(łeś|łaś|łbyś|łabyś)\b|\bty\s+\w+ł[a]?\b", re.IGNORECASE)
@@ -176,8 +209,8 @@ GLOOM = {
 }
 # Habits from the few-shot examples: named in a comment, they must be the user's too.
 EXAMPLE_HABITS = {
-    "pl": ["wod", "czytan", "krok", "siłown", "medytac", "słodycz", "trening"],
-    "en": ["water", "reading", "steps", "gym", "meditat", "sweets", "train"],
+    "pl": ["wod", "czytan", "krok", "siłown", "medytac", "słodycz"],
+    "en": ["water", "reading", "steps", "gym", "meditat", "sweets"],
 }
 PRAISE_BELOW = 50
 GLOOM_FROM = 75
@@ -284,6 +317,55 @@ def reason_words(r: dict, wd: int, lang: str) -> str:
     }.get(key, "ostatnio się sypie")
 
 
+def count(v) -> int | None:
+    try:
+        n = int(v)
+        return n if 0 <= n <= 99 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def focus_of(f: dict):
+    """Last week's focus habit and how it went: (name, done, due, prev_done, prev_due) or None."""
+    fo = f.get("focus")
+    if not isinstance(fo, dict) or not clean_list([fo.get("name")]):
+        return None
+    nums = [count(fo.get(k)) for k in ("done", "due", "prevDone", "prevDue")]
+    if nums[0] is None or not nums[1]:
+        return None
+    return (clean_list([fo.get("name")])[0], *nums)
+
+
+def memory_text(f: dict, lang: str) -> str:
+    """" Tydzień temu radziłaś: „…”. Efekt: X 2 z 3 razy (tydzień wcześniej 0 z 3)." or ""."""
+    fo = focus_of(f)
+    if not fo:
+        return ""
+    name, done, due, pd, pdue = fo
+    tip = re.sub(r"\s+", " ", str(f.get("lastComment") or "")).strip()[:220]
+    before = (f" (the week before {pd} of {pdue})" if lang == "en" else f" (tydzień wcześniej {pd} z {pdue})") \
+        if pd is not None and pdue else ""
+    if lang == "en":
+        said = f" Last week you advised: \"{tip}\"" if tip else " Last week you pointed at it."
+        return f"{said} Effect: {name} {done} of {due} times{before}."
+    said = f" Tydzień temu radziłaś: „{tip}”" if tip else " Tydzień temu wskazałaś to jako najsłabsze."
+    return f"{said} Efekt: {name} {done} z {due} razy{before}."
+
+
+def plan_b(f: dict):
+    """(habit, minimum label or "") for the forecast's plan B, or None."""
+    b = f.get("planB")
+    if not isinstance(b, dict) or not clean_list([b.get("name")]):
+        return None
+    return clean_list([b.get("name")])[0], (clean_list([b.get("minimum")]) or [""])[0]
+
+
+def allowed_numbers(kind: str, f: dict) -> list[str]:
+    """Numbers the comment may say: last week's advice and its effect ("2 z 3")."""
+    fo = focus_of(f) if kind == "week" else None
+    return [str(n) for n in fo[1:] if n is not None] if fo else []
+
+
 def facts_text(kind: str, f: dict, lang: str) -> str:
     name = clean_name(f)
     en = lang == "en"
@@ -298,13 +380,15 @@ def facts_text(kind: str, f: dict, lang: str) -> str:
         else:
             cmp = "about the same as the week before" if en else "podobnie jak poprzedni"
         best, worst = clean_list(f.get("best"), 3), clean_list(f.get("worst"), 3)
+        memory = memory_text(f, lang)
         if en:
             return (f"Name: {name or 'none'}. Tone: {tone(f, lang)}. Verdict on the week: "
                     f"{verdict(pct, lang)}, {cmp}. Went best: {', '.join(best) or 'nothing'}. "
-                    f"Went worst: {', '.join(worst) or 'nothing'}. Slips: {few(f.get('slips'), lang)}.")
+                    f"Went worst: {', '.join(worst) or 'nothing'}. Slips: {few(f.get('slips'), lang)}."
+                    f"{memory}")
         return (f"Imię: {name or 'brak'}. Ton: {tone(f, lang)}. Ocena tygodnia: {verdict(pct, lang)}, "
                 f"{cmp}. Najlepiej szło: {', '.join(best) or 'nic'}. Najsłabiej: "
-                f"{', '.join(worst) or 'nic'}. Wpadki: {few(f.get('slips'), lang)}.")
+                f"{', '.join(worst) or 'nic'}. Wpadki: {few(f.get('slips'), lang)}.{memory}")
     if kind == "forecast":
         try:
             wd = int(f.get("wd", 0)) % 7
@@ -315,13 +399,16 @@ def facts_text(kind: str, f: dict, lang: str) -> str:
             if isinstance(r, dict) and clean_list([r.get("name")]):
                 risks.append(f"{clean_list([r.get('name')])[0]} ({reason_words(r, wd, lang)})")
         plan = clean_list(f.get("plan"), 8)
+        b = plan_b(f)
         if en:
+            pb = f" Plan B for: {b[0]} (minimum: {b[1] or 'none'})." if b else ""
             return (f"Name: {name or 'none'}. Tone: {tone(f, lang)}. Today: {WEEKDAY['en'][wd]}. "
                     f"At risk: {', '.join(risks) or 'nothing in particular'}. "
-                    f"Today's plan: {', '.join(plan) or 'nothing'}.")
+                    f"Today's plan: {', '.join(plan) or 'nothing'}.{pb}")
+        pb = f" Plan B dla: {b[0]} (minimum: {b[1] or 'brak'})." if b else ""
         return (f"Imię: {name or 'brak'}. Ton: {tone(f, lang)}. Dziś: {WEEKDAY['pl'][wd]}. "
                 f"Zagrożone: {', '.join(risks) or 'nic szczególnego'}. "
-                f"Plan na dziś: {', '.join(plan) or 'nic'}.")
+                f"Plan na dziś: {', '.join(plan) or 'nic'}.{pb}")
     pct = pct_of(f) or 0
     done, missing, slips = (clean_list(f.get(k)) for k in ("done", "missing", "slips"))
     if en:
@@ -338,21 +425,28 @@ def habit_names(kind: str, f: dict) -> list[str]:
         keys = ("best", "worst")
     elif kind == "forecast":
         risks = f.get("risks") if isinstance(f.get("risks"), list) else []
-        return clean_list([r.get("name") for r in risks if isinstance(r, dict)]) + clean_list(f.get("plan"))
+        b = plan_b(f)
+        return (clean_list([r.get("name") for r in risks if isinstance(r, dict)]) + clean_list(f.get("plan"))
+                + ([b[0], b[1]] if b and b[1] else [b[0]] if b else []))
     else:
         keys = ("done", "missing", "slips")
-    return [n for k in keys for n in clean_list(f.get(k))]
+    names = [n for k in keys for n in clean_list(f.get(k))]
+    fo = focus_of(f) if kind == "week" else None
+    return names + [fo[0]] if fo else names
 
 
 def overstates(text: str, pct: int, lang: str) -> bool:
     return any(pct < low and re.search(rx, text, re.IGNORECASE) for low, rx in CLAIMS[lang])
 
 
-def bad_sentence(s: str, lang: str, pct: int | None, names: list[str]) -> str | None:
+def bad_sentence(s: str, lang: str, pct: int | None, names: list[str],
+                 numbers: list[str] | None = None) -> str | None:
     """Why one sentence breaks a rule (a short code for the log), or None."""
     bare = s
     for n in names:  # a habit called "8000 kroków" may be named as it is
         bare = re.sub(re.escape(n), "", bare, flags=re.IGNORECASE)
+    for n in numbers or []:  # last week's "2 z 3" may be said
+        bare = re.sub(rf"(?<!\d){re.escape(n)}(?!\d)", "", bare)
     if re.search(r"\d", bare):
         return "digit"
     if lang == "pl" and GENDERED.search(s):
@@ -387,7 +481,7 @@ def fix_name(t: str, name: str) -> str:
 
 
 def acceptable(text: str, lang: str, pct: int | None = None, names: list[str] | None = None,
-               kind: str = "day", name: str = "") -> tuple[str | None, str]:
+               kind: str = "day", name: str = "", numbers: list[str] | None = None) -> tuple[str | None, str]:
     """(the comment tidied up, or None; a reason code for the log). A sentence that breaks a
     rule is dropped, not the whole comment - the model slips on one phrase far more often."""
     t = EMOJI.sub("", text).replace("—", "-").replace("–", "-")
@@ -398,7 +492,7 @@ def acceptable(text: str, lang: str, pct: int | None = None, names: list[str] | 
         return None, "short"
     kept, why = [], []
     for s in re.split(r"(?<=[.!?])\s+", t):
-        r = bad_sentence(s, lang, pct, names or [])
+        r = bad_sentence(s, lang, pct, names or [], numbers)
         if r:
             why.append(r)
         else:
@@ -456,6 +550,10 @@ def comment(f: dict) -> str | None:
     kind = f.get("kind") if f.get("kind") in KINDS else "day"
     pct = None if kind == "forecast" else (pct_of(f) or 0)
     _, ex_user, ex_bot = example_for(kind, lang, pct)
+    if kind == "week" and focus_of(f):
+        ex_user, ex_bot = EXAMPLE_MEMORY[lang]
+    elif kind == "forecast" and plan_b(f):
+        ex_user, ex_bot = EXAMPLE_PLAN_B[lang]
     messages = [
         {"role": "system", "content": PERSONA[lang] + " " + TASK[(kind, lang)]},
         {"role": "user", "content": ex_user},
@@ -471,7 +569,7 @@ def comment(f: dict) -> str | None:
             if i > 1 and time.monotonic() - t0 > ATTEMPT_BUDGET_S:
                 break
             raw = ollama_chat(messages, temperature, tokens)
-            ok, why = acceptable(raw, lang, pct, names, kind, clean_name(f))
+            ok, why = acceptable(raw, lang, pct, names, kind, clean_name(f), allowed_numbers(kind, f))
             print(f"{kind} try {i}: {why}", flush=True)  # reason codes only, never the text
             if ok:
                 return ok

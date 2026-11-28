@@ -34,6 +34,7 @@ interface SensorsPlugin {
     nights: LateNight[];
   }>;
   nightReport(opts: { daysAgo: number }): Promise<NightReport>;
+  sleepHistory(opts: { days: number }): Promise<{ nights?: Record<string, NightSleep> }>;
 }
 const Native = registerPlugin<SensorsPlugin>("HabitWidget");
 
@@ -275,6 +276,23 @@ async function syncNights(): Promise<void> {
   useHabits.getState().mergeNightReports(out);
 }
 
+/** Sleep history is re-read at most this often (it only changes once a night). */
+const SLEEP_SYNC_MS = 3 * 60 * 60 * 1000;
+let sleepSyncedAt = 0;
+
+/**
+ * The band's / ring's sleep for the last 60 nights straight from Health Connect (RingConn,
+ * Mi Fitness...) into the store - no screen-time access needed, unlike the night bills.
+ */
+async function syncSleep(): Promise<void> {
+  if (Date.now() - sleepSyncedAt < SLEEP_SYNC_MS) return;
+  const st = await stepsStatus();
+  if (!st.sleep) return;
+  sleepSyncedAt = Date.now();
+  const r = await Native.sleepHistory({ days: 60 });
+  if (r?.nights) useHabits.getState().mergeSleepLog(r.nights);
+}
+
 /** Last night's bill fresh from the phone (null on web / without usage access). */
 export async function nightReport(daysAgo = 1): Promise<NightReport | null> {
   if (!isNative()) return null;
@@ -298,6 +316,7 @@ export async function syncSensors(): Promise<void> {
     await syncApps().catch(() => {});
     await syncScreen().catch(() => {});
     await syncNights().catch(() => {});
+    await syncSleep().catch(() => {});
   } finally {
     running = false;
   }

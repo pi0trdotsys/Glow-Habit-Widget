@@ -83,7 +83,7 @@ public class CoachJob extends JobService {
     /** The comment to where its kind goes (the job and the Settings test both end here). */
     static void deliver(Context c, String kind, String title, String comment, String shown, String rest) {
         if ("week".equals(kind)) HabitNotifier.coachWeek(c, title, comment, shown, rest);
-        else if ("forecast".equals(kind)) HabitNotifier.coachForecast(c, title, comment, shown);
+        else if ("forecast".equals(kind)) HabitNotifier.coachForecast(c, title, comment, shown, rest);
         else HabitNotifier.coachSummary(c, title, comment, shown, rest);
     }
 

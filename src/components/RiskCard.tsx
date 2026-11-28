@@ -8,6 +8,8 @@ import {
   type ForecastItem,
 } from "@/lib/habits/forecast";
 import { todayKey } from "@/lib/habits/utils";
+import { planBAmount, planBHabit } from "@/lib/habits/coach-facts";
+import { minimumLabel } from "@/lib/habits/rescue";
 import { L } from "@/lib/i18n";
 
 /** Today's risk forecast (05:00-12:00): up to two habits likely to fall through today. */
@@ -31,6 +33,11 @@ export function useRiskForecast(now: Date): ForecastItem[] {
  * server, its forecast (🤖, see ai-forecast.ts) leads and the app's numbers follow, smaller.
  */
 export function RiskCard({ items, ai }: { items: ForecastItem[]; ai?: string | null }) {
+  const habits = useHabits((s) => s.habits);
+  const completions = useHabits((s) => s.completions);
+  const setAmount = useHabits((s) => s.setAmount);
+  // Plan B: the AI's forecast names a minimum for the riskiest habit - one tap logs it.
+  const planB = ai ? planBHabit(items, habits, completions, new Date()) : null;
   if (items.length === 0 && !ai) return null;
   return (
     <section
@@ -48,6 +55,17 @@ export function RiskCard({ items, ai }: { items: ForecastItem[]; ai?: string | n
         <p className="mt-1.5 text-sm leading-snug" data-risk-ai>
           {ai}
         </p>
+      )}
+      {planB && (
+        <button
+          type="button"
+          onClick={() => setAmount(planB.id, todayKey(new Date()), planBAmount(planB))}
+          className="mt-2 rounded-full px-3 py-1.5 text-xs font-semibold"
+          style={{ backgroundColor: "var(--primary)", color: "var(--primary-foreground)" }}
+          data-plan-b={planB.id}
+        >
+          ✓ Plan B: {minimumLabel(planB) || planB.name}
+        </button>
       )}
       <ul className={ai ? "mt-2 space-y-1" : "mt-1.5 space-y-1.5"}>
         {items.map((i) => (

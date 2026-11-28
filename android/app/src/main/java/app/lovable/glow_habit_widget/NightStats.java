@@ -210,7 +210,7 @@ final class NightStats {
 
     // ------------------------------------------------------------------ device reads
 
-    private static long dayStart(int daysAgo) {
+    static long dayStart(int daysAgo) {
         Calendar c = Calendar.getInstance();
         c.add(Calendar.DAY_OF_YEAR, -daysAgo);
         c.set(Calendar.HOUR_OF_DAY, 0);

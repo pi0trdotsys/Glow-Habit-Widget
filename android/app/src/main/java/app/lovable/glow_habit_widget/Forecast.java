@@ -247,9 +247,25 @@ final class Forecast {
             f.put("kind", "forecast").put("lang", en ? "en" : "pl").put("wd", wd)
                 .put("name", name == null ? "" : name).put("level", level == null ? "hard" : level)
                 .put("risks", risks).put("plan", plan);
+            JSONObject b = planB(items, rows);
+            if (b != null) {
+                f.put("planB", new JSONObject().put("id", b.optString("id")).put("name", b.optString("name"))
+                    .put("minimum", WidgetShared.planBLabel(b)));
+            }
         } catch (Exception ignored) {
         }
         return f.toString();
+    }
+
+    /** The row a plan B goes to: the riskiest habit that can take one (WidgetShared.planBOk), or null. */
+    static JSONObject planB(List<Item> items, JSONArray rows) {
+        for (Item it : items) {
+            for (int i = 0; rows != null && i < rows.length(); i++) {
+                JSONObject h = rows.optJSONObject(i);
+                if (h != null && it.id.equals(h.optString("id")) && !WidgetShared.isDiscreet(h) && WidgetShared.planBOk(h)) return h;
+            }
+        }
+        return null;
     }
 
     static boolean dueOn(JSONObject m, int wd) {

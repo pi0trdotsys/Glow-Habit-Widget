@@ -26,7 +26,14 @@ export async function requestForecast(
     s.notifications.tauntLevel,
     now,
   );
-  const facts = forecastFacts(items, s.habits, now, s.notifications.tauntLevel, s.userName);
+  const facts = forecastFacts(
+    items,
+    s.habits,
+    now,
+    s.notifications.tauntLevel,
+    s.userName,
+    s.completions,
+  );
   if (facts.plan.length === 0 && facts.risks.length === 0) return { error: "nothing" };
   inflight = coachComment(facts).finally(() => {
     inflight = null;
