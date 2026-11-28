@@ -146,6 +146,46 @@ public class HabitWidgetPlugin extends Plugin {
         }
     }
 
+    /**
+     * { name, base64 (PNG), caption? } -> the system share sheet with the picture (the week card).
+     * Written to the app's cache (shared through the FileProvider), nothing stays in Download.
+     */
+    @PluginMethod
+    public void shareImage(PluginCall call) {
+        String name = call.getString("name", "szpila-tydzien.png").replaceAll("[^A-Za-z0-9._-]", "_");
+        String data = call.getString("base64", "");
+        String caption = call.getString("caption", "");
+        if (data == null || data.isEmpty()) {
+            call.reject("image missing");
+            return;
+        }
+        try {
+            java.io.File dir = new java.io.File(getContext().getCacheDir(), "shared");
+            if (!dir.exists() && !dir.mkdirs()) throw new java.io.IOException("cache");
+            java.io.File[] old = dir.listFiles();
+            if (old != null) for (java.io.File f : old) f.delete(); // only the latest card
+            java.io.File file = new java.io.File(dir, name);
+            byte[] png = android.util.Base64.decode(data.replaceFirst("^data:image/png;base64,", ""), android.util.Base64.DEFAULT);
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(file)) {
+                out.write(png);
+            }
+            android.net.Uri uri = androidx.core.content.FileProvider.getUriForFile(getContext(),
+                getContext().getPackageName() + ".fileprovider", file);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("image/png");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            if (caption != null && !caption.isEmpty()) send.putExtra(Intent.EXTRA_TEXT, caption);
+            send.setClipData(android.content.ClipData.newRawUri(name, uri));
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            Intent chooser = Intent.createChooser(send, WidgetShared.tr(getContext(), "Udostępnij tydzień", "Share the week"));
+            chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(chooser);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(WidgetShared.tr(getContext(), "Nie udało się udostępnić: ", "Couldn't share: ") + e.getMessage());
+        }
+    }
+
     /** Saves { name, text, mime } to Download/<app>; share=true opens the share sheet (CSV export). */
     @PluginMethod
     public void saveFile(PluginCall call) {

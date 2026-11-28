@@ -10,6 +10,7 @@ import { ForecastHitRate } from "@/components/RiskCard";
 import { AVOID_COLOR, HABIT_COLOR_VAR } from "@/lib/habits/colors";
 import { MonthsView, TrendView } from "@/components/LongStats";
 import { useEffect, useState } from "react";
+import { WeekShareButton } from "@/components/WeekShareButton";
 import { L, isEn } from "@/lib/i18n";
 import { coachSupported, recapBlocks, recaps, type Recap } from "@/lib/coach";
 import { ChevronRight } from "lucide-react";
@@ -113,6 +114,9 @@ function ReportPage() {
           )}
         </p>
       </header>
+      <div className="mx-5 mb-4">
+        <WeekShareButton />
+      </div>
       <RecapsLink />
       {tabs}
 

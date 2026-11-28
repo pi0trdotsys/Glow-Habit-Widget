@@ -185,6 +185,9 @@ przełącznikiem.
 - **Powiązania między nawykami**: _„Dzień po nocy z telefonem robisz o 4000
   kroków mniej”_.
 - **Eksport do CSV** jednym dotknięciem, prosto do Excela albo Arkuszy.
+- **Tydzień jako obrazek** (Raport → „Udostępnij tydzień”): procent tygodnia, różnica do
+  poprzedniego, dzień po dniu, co szło najlepiej i najsłabiej, seria i niedzielny komentarz 🤖,
+  w kolorach twojego motywu. Bez nazw zakazanych i dyskretnych zadań.
 - **Diagnostyka** (Ustawienia → Dane): bateria i autostart, powiadomienia, praca w tle, kroki
   i sen z Health Connect, serwer AI, na zielono albo czerwono, z przyciskiem „Napraw”. Szpila
   sama zapyta, jeśli telefon usypia ją w tle, i ostrzeże, gdy to ustawienie się zmieni.

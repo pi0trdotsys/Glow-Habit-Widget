@@ -183,6 +183,9 @@ switch away.
 - **Links between habits**: _"The day after a late night on the phone you walk
   4,000 fewer steps"_.
 - **CSV export** in one tap, straight into Excel or Sheets.
+- **The week as a picture** (Report → "Share the week"): the week's %, vs last week, day by
+  day, what went best and worst, the streak and Sunday's 🤖 comment, in your theme's colours.
+  No forbidden or discreet habit names on it.
 - **Diagnostics** (Settings → Data): battery and autostart, notifications, background work,
   steps and sleep from Health Connect, the AI server, green to red, with a "Fix" button. Szpila
   asks by itself when the phone puts it to sleep, and warns when that setting changes.
