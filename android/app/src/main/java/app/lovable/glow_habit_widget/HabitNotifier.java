@@ -66,6 +66,7 @@ final class HabitNotifier {
     static final int ID_SUMMARY = 7270;
     static final int ID_UPDATE = 7500;
     static final int ID_FORECAST = 7280;
+    static final int ID_STEPS = 7290;
 
     static final String ACTION_TICK = "app.lovable.glow_habit_widget.NOTIFIER_TICK";
     static final String ACTION_DO_NEXT = "app.lovable.glow_habit_widget.DO_NEXT";
@@ -75,6 +76,8 @@ final class HabitNotifier {
     static final String ACTION_Y_CLEAN = "app.lovable.glow_habit_widget.YESTERDAY_CLEAN";
     static final String ACTION_Y_SLIP = "app.lovable.glow_habit_widget.YESTERDAY_SLIP";
     static final String ACTION_PLAN_B = "app.lovable.glow_habit_widget.PLAN_B";
+    static final String ACTION_STEPS_SET = "app.lovable.glow_habit_widget.STEPS_SET";
+    static final String REPLY_STEPS = "steps";
     static final String EXTRA_CANCEL_ID = "cancelId";
 
     private static final String PREFS = "loop_notifier";
@@ -92,6 +95,8 @@ final class HabitNotifier {
     private static final String KEY_LAST_FORECAST = "last_forecast";
     /** Today's forecast from the coach ({day, text}) - the app's "Prognoza na dziś" shows it too. */
     private static final String KEY_FORECAST_AI = "forecast_ai";
+    /** "Kroki stoją": "yyyy-mm-dd:count:minute of the first" (at most two a day). */
+    private static final String KEY_STEPS_NUDGE = "steps_nudge";
     /** The last recap as shown ({title, text, at, ai}) - the app's "/recap" screen shows it whole. */
     private static final String KEY_RECAP = "last_recap";
     /** Every recap, newest first, one per day (the app's "/recap" history). */
@@ -149,6 +154,7 @@ final class HabitNotifier {
             maybeMorningReview(c);
             maybeNightBill(c);
             maybeMorningForecast(c);
+            maybeStepsNudge(c);
             maybeRoast(c);
         } catch (Exception ignored) {
         }
@@ -1195,6 +1201,131 @@ final class HabitNotifier {
         if (openApp != null) b.setContentIntent(openApp);
         addPlanB(c, b, planB, ID_FORECAST);
         post(c, ID_FORECAST, b);
+    }
+
+    // ------------------------------------------------------------------
+    // "Kroki stoją": 0 or very few steps from the source - type in the real number
+    // ------------------------------------------------------------------
+
+    static final int NUDGE_FROM = 12 * 60, NUDGE_SECOND = 18 * 60, NUDGE_UNTIL = 21 * 60 + 30;
+
+    /** "Very few" for this goal: under 8% of it, at least 300. Pure. */
+    static boolean stepsLow(int steps, int target) {
+        return steps < Math.max(300, Math.round(target * 0.08f));
+    }
+
+    /**
+     * Is it time for the push? From 12:00 while the count is that low; a second one from 18:00
+     * if it still is and the first went out 4 h+ earlier; never after 21:30. Pure.
+     */
+    static boolean stepsNudgeDue(int now, int steps, int target, int sent, int firstAt) {
+        if (now < NUDGE_FROM || now >= NUDGE_UNTIL || !stepsLow(steps, target)) return false;
+        if (sent == 0) return true;
+        return sent == 1 && now >= NUDGE_SECOND && now - firstAt >= 4 * 60;
+    }
+
+    static void maybeStepsNudge(Context c) {
+        JSONObject s = settings(c);
+        if (!s.optBoolean("stepsNudge", true) || !canNotify(c) || !HealthSteps.granted(c)) return;
+        JSONObject row = null;
+        JSONArray rows = WidgetShared.habits(c);
+        for (int i = 0; i < rows.length() && row == null; i++) {
+            JSONObject h = rows.optJSONObject(i);
+            if ("steps".equals(h.optString("source")) && !WidgetShared.isDone(h)) row = h;
+        }
+        if (row == null || row.has("stepsManual")) return; // already corrected today
+        int now = WidgetShared.nowMinute();
+        String[] st = own(c).getString(KEY_STEPS_NUDGE, "").split(":");
+        boolean today = st.length == 3 && WidgetShared.today().equals(st[0]);
+        int sent = today ? Integer.parseInt(st[1]) : 0;
+        int firstAt = today ? Integer.parseInt(st[2]) : 0;
+        int steps = WidgetShared.amount(row);
+        if (isQuiet(bedtime(s), wake(s), now) || !stepsNudgeDue(now, steps, WidgetShared.target(row), sent, firstAt)) return;
+        own(c).edit().putString(KEY_STEPS_NUDGE, WidgetShared.today() + ":" + (sent + 1) + ":" + (sent == 0 ? now : firstAt)).apply();
+        postStepsNudge(c, steps);
+    }
+
+    /** The push: the count, which app last synced and when, a reply field for the real number. */
+    static void postStepsNudge(Context c, int steps) {
+        boolean en = WidgetShared.en(c);
+        String app = null;
+        String when = "";
+        try {
+            List<StepsPick.Source> recent = HealthSteps.recent(c);
+            String pkg = HealthSteps.wearableApp(c, recent);
+            if (pkg != null) {
+                android.content.pm.PackageManager pm = c.getPackageManager();
+                app = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString();
+                for (StepsPick.Source src : recent) {
+                    if (src.pkg.equals(pkg) && src.last > 0) {
+                        long min = (System.currentTimeMillis() - src.last) / 60_000L;
+                        when = min < 60 ? min + " min" : (min / 60) + " h";
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        String title = steps == 0
+            ? (en ? "👟 0 steps today?" : "👟 Dziś 0 kroków?")
+            : (en ? "👟 Only " + steps + " steps?" : "👟 Dopiero " + steps + " kroków?");
+        String body;
+        if (app != null && !when.isEmpty()) {
+            body = en ? app + " last sent steps " + when + " ago. Type in how many you really have, or open it so it syncs."
+                : app + " ostatnio wysłał kroki " + when + " temu. Wpisz, ile masz naprawdę, albo otwórz go, żeby się zsynchronizował.";
+        } else {
+            body = en ? "Your band / ring hasn't sent much. Type in how many steps you really have."
+                : "Opaska albo pierścień nic nie przysłały. Wpisz, ile kroków masz naprawdę.";
+        }
+        Intent reply = new Intent(c, NotifierReceiver.class).setAction(ACTION_STEPS_SET);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
+        PendingIntent replyPi = PendingIntent.getBroadcast(c, 7291, reply, flags);
+        androidx.core.app.RemoteInput input = new androidx.core.app.RemoteInput.Builder(REPLY_STEPS)
+            .setLabel(en ? "Steps today, e.g. 6500" : "Kroki dziś, np. 6500").build();
+        NotificationCompat.Action type = new NotificationCompat.Action.Builder(0, en ? "Type in steps" : "Wpisz kroki", replyPi)
+            .addRemoteInput(input).setAllowGeneratedReplies(false).build();
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_REVIEW)
+            .setSmallIcon(R.drawable.ic_stat_szpila)
+            .setColor(WidgetShared.AVOID)
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(body))
+            .setAutoCancel(true)
+            .addAction(type);
+        String pkg = HealthSteps.wearableApp(c);
+        Intent launch = pkg != null ? c.getPackageManager().getLaunchIntentForPackage(pkg) : null;
+        if (launch != null && app != null) {
+            b.addAction(0, (en ? "Open " : "Otwórz ") + app,
+                PendingIntent.getActivity(c, 7292, launch, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        }
+        PendingIntent open = WidgetShared.openAppIntent(c, 7293, "/steps");
+        if (open != null) b.setContentIntent(open);
+        post(c, ID_STEPS, b);
+    }
+
+    /** The number typed into the push: saved as today's correction, the push says so and goes. */
+    static void onStepsReply(Context c, Intent intent) {
+        android.os.Bundle res = androidx.core.app.RemoteInput.getResultsFromIntent(intent);
+        int v = WidgetShared.parseSteps(res != null ? res.getCharSequence(REPLY_STEPS) : null);
+        boolean en = WidgetShared.en(c);
+        String text;
+        if (v < 0) {
+            text = en ? "That's not a number - open Szpila to type the steps in." : "To nie liczba. Otwórz Szpilę, żeby wpisać kroki.";
+        } else {
+            WidgetShared.setManualSteps(c, v);
+            text = en ? "✓ Saved: " + v + " steps. If your ring shows more, I'll take its count."
+                : "✓ Zapisane: " + v + " kroków. Jeśli pierścień pokaże więcej, wezmę jego liczbę.";
+        }
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_REVIEW)
+            .setSmallIcon(R.drawable.ic_stat_szpila)
+            .setColor(WidgetShared.AVOID)
+            .setContentTitle(en ? "👟 Steps" : "👟 Kroki")
+            .setContentText(text)
+            .setSilent(true)
+            .setAutoCancel(true)
+            .setTimeoutAfter(6_000);
+        PendingIntent open = WidgetShared.openAppIntent(c, 7293, "/steps");
+        if (open != null) b.setContentIntent(open);
+        post(c, ID_STEPS, b);
     }
 
     /** Today's forecast from the coach ({day, text}) or null. */

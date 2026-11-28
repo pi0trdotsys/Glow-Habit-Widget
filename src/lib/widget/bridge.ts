@@ -112,6 +112,9 @@ export interface PendingOp {
   /** Minutes from apps: the app minutes `amount` was based on natively (+ per-app split). */
   appMin?: number;
   appSplit?: Record<string, number>;
+  /** Steps: the source's count read natively / a number typed into the "Kroki stoją" push. */
+  stepsFrom?: number;
+  stepsManual?: number;
 }
 
 const toMin = (t: string) => {
@@ -183,6 +186,17 @@ export function buildState() {
       ),
       boost: h.id === focusId || rescueOn(h, idx, today),
       source: h.source ?? "",
+      // Steps: the source's count and the hand-typed correction (WidgetShared.syncSteps keeps the bigger).
+      ...(h.source === "steps"
+        ? {
+            stepsFrom:
+              idx.get(`${h.id}|${key}`)?.stepsFrom ??
+              (idx.get(`${h.id}|${key}`)?.stepsManual == null ? amount : 0),
+            ...(idx.get(`${h.id}|${key}`)?.stepsManual != null
+              ? { stepsManual: idx.get(`${h.id}|${key}`)?.stepsManual }
+              : {}),
+          }
+        : {}),
       // Minutes from apps (WidgetShared.syncApps): packages + the app minutes today's amount is based on.
       ...(isAppsHabit(h)
         ? {
@@ -220,6 +234,7 @@ export function buildState() {
       review: notifications.review,
       reviewAt: toMin(notifications.reviewAt),
       daySummary: notifications.daySummary,
+      stepsNudge: notifications.stepsNudge !== false,
     },
     // "Podsumowanie dnia" (DaySummary.java): when to send it, openers, advice from the history.
     summary: summarySnapshot(
@@ -368,7 +383,10 @@ export function applyPendingOps(ops: PendingOp[]): void {
   for (const op of ops) {
     const h = s.habits.find((x) => x.id === op.habitId);
     if (!h) continue;
-    if (op.amount != null && kindOf(h) === "build") {
+    if ((op.stepsFrom != null || op.stepsManual != null) && kindOf(h) === "build") {
+      // steps from the background read / a number typed into the notification
+      s.setSteps(op.habitId, op.date, { from: op.stepsFrom, manual: op.stepsManual }, op.minute);
+    } else if (op.amount != null && kindOf(h) === "build") {
       // Apps habit: first the app minutes the widget saw, then its amount - so the
       // manual adjustment is exactly what the widget made it (amount - appMin).
       if (op.appMin != null && isAppsHabit(h))

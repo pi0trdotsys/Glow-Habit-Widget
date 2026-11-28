@@ -147,6 +147,12 @@ export function HabitTile({ habit, compact = false }: Props) {
         praiseToast(habit, () => setAvoid(habit.id, key, prev === "slip" ? "slip" : null));
         return;
       }
+      // Steps count themselves; holding the tile is how you correct them by hand.
+      if (habit.source === "steps") {
+        haptic("tick");
+        navigate({ to: "/steps" });
+        return;
+      }
       if (fromKropi) {
         void kropiAdd().then((ok) => {
           if (!ok) {

@@ -3,6 +3,7 @@ import { persist } from "zustand/middleware";
 import type { Completion, Habit, HabitColor, HabitSchedule } from "./types";
 import type { FaceId, HumorId } from "./gamification";
 import type { NightReport, NightSleep } from "@/lib/sensors";
+import { stepsAmount, stepsDay } from "./steps-day";
 import { loadEnglishLines, setHumor } from "./szpila";
 import { detectLang, getLang, L, setLang, type Lang } from "@/lib/i18n";
 import { isThemePref, type ThemePref } from "@/lib/theme";
@@ -46,6 +47,8 @@ export interface NotificationSettings {
   reviewAt: string;
   /** "Podsumowanie dnia": a mate-style recap + one tip, at a time learned from the user's evenings. */
   daySummary: boolean;
+  /** "Kroki stoją": a push to type in the steps when the source shows 0 or very few (default on). */
+  stepsNudge?: boolean;
   /** "Szpila na żywo": pop up the moment a social media app opens at night (Android, usage access). */
   live: boolean;
   liveFrom: string;
@@ -241,6 +244,16 @@ interface HabitsState {
   logStep: (habitId: string, date?: Date) => void;
   /** Build: set the absolute amount for a day (0 clears it). */
   setAmount: (habitId: string, dateKey: string, amount: number, minute?: number) => void;
+  /**
+   * A steps habit's day: the source's count (`from`, sync) and/or the hand-typed correction
+   * (`manual`, null = remove it); the amount becomes the bigger of the two (stepsAmount).
+   */
+  setSteps: (
+    habitId: string,
+    dateKey: string,
+    patch: { from?: number; manual?: number | null },
+    minute?: number,
+  ) => void;
   /**
    * Build: undo the last change of the day's amount (swipe on a tile). Avoid:
    * clear the day's answer. Returns the amount/status it went back to, or null
@@ -642,6 +655,9 @@ export const useHabits = create<HabitsState>()(
                   // Minutes from apps: the amount set by hand only moves the manual part.
                   ...(cur?.appMin != null ? { appMin: cur.appMin } : {}),
                   ...(cur?.appSplit ? { appSplit: cur.appSplit } : {}),
+                  // Steps: the source's count and the correction stay with the day.
+                  ...(cur?.stepsFrom != null ? { stepsFrom: cur.stepsFrom } : {}),
+                  ...(cur?.stepsManual != null ? { stepsManual: cur.stepsManual } : {}),
                 }
               : null,
           ),
@@ -694,6 +710,27 @@ export const useHabits = create<HabitsState>()(
               : null,
           ),
         }));
+      },
+      setSteps: (habitId, dateKey, patch, minute = minuteOfDay()) => {
+        const cur = get().completions.find((c) => c.habitId === habitId && c.date === dateKey);
+        const { from, manual } = stepsDay(cur, patch);
+        get().setAmount(habitId, dateKey, stepsAmount(from, manual), minute);
+        set((s) => {
+          const has = s.completions.some((c) => c.habitId === habitId && c.date === dateKey);
+          const patchOf = (c: Completion): Completion => {
+            const next: Completion = { ...c, stepsFrom: from };
+            if (manual != null) next.stepsManual = manual;
+            else delete next.stepsManual;
+            return next;
+          };
+          return {
+            completions: has
+              ? s.completions.map((c) =>
+                  c.habitId === habitId && c.date === dateKey ? patchOf(c) : c,
+                )
+              : [...s.completions, patchOf({ habitId, date: dateKey, amount: 0 })],
+          };
+        });
       },
       toggleCompletion: (habitId, date = new Date()) => {
         get().setCompletion(habitId, todayKey(date), !get().isCompleted(habitId, date));

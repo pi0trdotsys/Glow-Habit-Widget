@@ -750,12 +750,54 @@ final class WidgetShared {
         Diagnostics.markSteps(context, steps);
         final int value = (int) Math.min(Integer.MAX_VALUE, steps);
         edit(context, null, (h, date) -> {
-            if (!"steps".equals(h.optString("source")) || amount(h) == value) return null;
-            h.put("amount", value);
-            h.put("done", value >= target(h));
-            return new JSONObject().put("amount", value);
+            if (!"steps".equals(h.optString("source"))) return null;
+            // a hand-typed correction stays until the source counts more
+            int manual = h.has("stepsManual") ? h.optInt("stepsManual") : -1;
+            int amount = stepsAmount(value, manual);
+            if (amount(h) == amount && h.optInt("stepsFrom", -1) == value) return null;
+            h.put("stepsFrom", value);
+            h.put("amount", amount);
+            h.put("done", amount >= target(h));
+            return new JSONObject().put("amount", amount).put("stepsFrom", value);
         });
         return true;
+    }
+
+    /** The day's steps: the bigger of the source's count and the correction (-1 = none). Pure. */
+    static int stepsAmount(int from, int manual) {
+        return Math.max(Math.max(0, from), manual);
+    }
+
+    /** The source's count on a row; an older row without it: its amount (unless corrected). Pure. */
+    static int stepsFrom(JSONObject h) {
+        if (h.has("stepsFrom")) return h.optInt("stepsFrom");
+        return h.has("stepsManual") ? 0 : amount(h);
+    }
+
+    /** Today's steps typed in by hand (the "Kroki stoją" push): every steps habit, the bigger counts. */
+    static boolean setManualSteps(Context context, int value) {
+        final int v = Math.max(0, Math.min(200_000, value));
+        return edit(context, null, (h, date) -> {
+            if (!"steps".equals(h.optString("source"))) return null;
+            int from = stepsFrom(h);
+            int amount = stepsAmount(from, v);
+            h.put("stepsManual", v);
+            h.put("stepsFrom", from);
+            h.put("amount", amount);
+            h.put("done", amount >= target(h));
+            return new JSONObject().put("amount", amount).put("stepsFrom", from).put("stepsManual", v);
+        });
+    }
+
+    /** "6 500", "6500 kroków", "6,5k" -> 6500; -1 when there's no number. Pure. */
+    static int parseSteps(CharSequence text) {
+        if (text == null) return -1;
+        String t = text.toString().trim().toLowerCase(Locale.ROOT).replace(',', '.');
+        java.util.regex.Matcher k = java.util.regex.Pattern.compile("(\\d+(?:\\.\\d+)?)\\s*k\\b").matcher(t);
+        if (k.find()) return (int) Math.round(Double.parseDouble(k.group(1)) * 1000);
+        String digits = t.replaceAll("[^0-9]", "");
+        if (digits.isEmpty() || digits.length() > 6) return -1;
+        return Integer.parseInt(digits);
     }
 
     /** Queues an op for a date that's no longer in the snapshot (e.g. last night's screen time). */

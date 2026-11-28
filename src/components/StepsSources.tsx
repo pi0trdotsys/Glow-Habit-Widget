@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { RefreshCw, Watch } from "lucide-react";
 import { useHabits } from "@/lib/habits/store";
+import { Toggle } from "@/components/HabitForm";
+import { Link } from "@tanstack/react-router";
 import { L, plural } from "@/lib/i18n";
 import { fmtNum } from "@/lib/habits/utils";
 import { openApp, requestSteps, stepsSources, stepsStatus, syncStepsNow } from "@/lib/sensors";
@@ -26,6 +28,8 @@ export function StepsSources({ onMessage }: { onMessage: (m: string) => void }) 
   const source = useHabits((s) => s.stepsSource);
   const setStepsSource = useHabits((s) => s.setStepsSource);
   const linkSteps = useHabits((s) => s.linkSteps);
+  const notif = useHabits((s) => s.notifications);
+  const setNotifications = useHabits((s) => s.setNotifications);
   const [list, setList] = useState<StepsSource[] | null>(null);
   const [wearable, setWearable] = useState<{ pkg: string; label: string } | null>(null);
   const [background, setBackground] = useState(true);
@@ -186,6 +190,31 @@ export function StepsSources({ onMessage }: { onMessage: (m: string) => void }) 
           </button>
         </div>
       )}
+
+      <div className="flex items-center gap-3" data-steps-nudge>
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-medium">
+            {L("Pytaj, gdy kroki stoją", "Ask when steps stand still")}
+          </div>
+          <div className="text-xs text-muted-foreground">
+            {L(
+              "Od 12:00, gdy ze źródła jest 0 albo bardzo mało: powiadomienie z polem do wpisania kroków.",
+              "From 12:00, when the source shows 0 or very few: a notification you can type the steps into.",
+            )}
+          </div>
+        </div>
+        <Toggle
+          checked={notif.stepsNudge !== false}
+          onChange={(on) => setNotifications({ ...notif, stepsNudge: on })}
+        />
+      </div>
+      <Link
+        to="/steps"
+        className="flex w-full items-center justify-center gap-2 rounded-xl border border-border py-2 text-xs font-semibold"
+        data-steps-fix
+      >
+        {L("Popraw dzisiejsze kroki ręcznie", "Correct today's steps by hand")}
+      </Link>
 
       {wearable && (
         <button

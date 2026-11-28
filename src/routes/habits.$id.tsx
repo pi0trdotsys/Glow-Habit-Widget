@@ -1,4 +1,4 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ChevronLeft, Trash2, Pencil, Bell, Minus, Plus } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
@@ -160,6 +160,16 @@ function HabitDetail() {
             🕒 {L("Zwykle robisz to ok.", "You usually do it around")} {formatMinute(usual)}
           </p>
         )}
+        {habit.source === "steps" && (
+          <Link
+            to="/steps"
+            className="mt-3 inline-flex rounded-full px-3 py-1.5 text-xs font-semibold"
+            style={{ backgroundColor: "var(--primary)", color: "var(--primary-foreground)" }}
+            data-steps-fix-link
+          >
+            {L("Popraw dzisiejsze kroki", "Correct today's steps")}
+          </Link>
+        )}
         {usual == null && habit.source === "steps" && (
           <p className="text-xs text-muted-foreground">
             👣 {L("Kroki pobierane z Health Connect", "Steps pulled from Health Connect")}
@@ -289,7 +299,12 @@ function AmountEditor({ habit, amount, color }: { habit: Habit; amount: number; 
   const split = isAppsHabit(habit) ? breakdown(entry) : "";
   const [draft, setDraft] = useState<string | null>(null);
   const pct = Math.min(100, Math.round((amount / g.target) * 100));
-  const set = (n: number) => setAmount(habit.id, key, Math.max(0, n));
+  const setSteps = useHabits((s) => s.setSteps);
+  // Steps: what's set here is a correction - the source still wins once it counts more.
+  const set = (n: number) =>
+    habit.source === "steps"
+      ? setSteps(habit.id, key, { manual: Math.max(0, n) })
+      : setAmount(habit.id, key, Math.max(0, n));
 
   return (
     <div className="rounded-2xl bg-card p-4">

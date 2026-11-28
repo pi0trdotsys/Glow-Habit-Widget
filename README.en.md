@@ -211,11 +211,14 @@ switch away.
 - **Evening review** of forbidden habits in one notification.
 - **Water from Kropi**: log water only in [Kropi](https://github.com/pi0trdotsys/Hydration-Buddy); the ml and the goal reach Szpila by themselves, right after each entry. Holding water in Szpila adds it in Kropi.
 - **Forbidden habits never land on a widget**: anyone can see the home screen, so widgets only show habits to do.
-- **Steps from your band**: Mi Fitness (Xiaomi Smart Band), Google Fit,
-  Samsung Health or Garmin fill them in through Health Connect. You see how
-  many each source counted, pick one or "automatic", and **"Sync the band"**
-  opens Mi Fitness. A habit counted in thousands ("8 × 1000") links in one
-  tap, history included.
+- **Steps from your band or ring**: Mi Fitness (Xiaomi Smart Band), RingConn, Google
+  Fit, Samsung Health or Garmin fill them in through Health Connect. You see how many
+  each source counted and when it last sent anything, pick one or "automatic", and a
+  button opens the app that writes them. A habit counted in thousands ("8 × 1000")
+  links in one tap, history included.
+- **Correct steps by hand**: hold the steps tile and type in how many you really have.
+  The number stands until the source counts more. When from 12:00 steps sit at zero or
+  close, Szpila sends a notification you can type the number straight into.
 
 ## ◉ Polski i English, nine themes
 

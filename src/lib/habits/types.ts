@@ -120,4 +120,11 @@ export interface Completion {
   appMin?: number;
   /** source "apps": the day's minutes per package (only apps with any). */
   appSplit?: Record<string, number>;
+  /**
+   * source "steps": the steps the chosen source (Health Connect) last reported, and the count
+   * typed in by hand. The day counts the bigger one: a correction stands until the band /
+   * ring catches up with more (stepsAmount).
+   */
+  stepsFrom?: number;
+  stepsManual?: number;
 }

@@ -215,15 +215,23 @@ export function lateAfterMin(h: Habit): number {
 }
 
 async function syncSteps(): Promise<void> {
-  const { habits, completions, setAmount, stepsSource } = useHabits.getState();
+  const { habits, completions, setSteps, stepsSource } = useHabits.getState();
   const stepHabits = habits.filter((h) => kindOf(h) === "build" && h.source === "steps");
   if (stepHabits.length === 0) return;
   const { steps } = await Native.readSteps({ source: stepsSource || "auto" });
   if (steps < 0) return;
   const today = new Date();
+  const key = todayKey(today);
   for (const h of stepHabits) {
     if (!isDueOn(h, today)) continue;
-    if (amountOn(h, completions, today) !== steps) setAmount(h.id, todayKey(today), steps);
+    // a hand-typed correction stays until the source counts more (setSteps / stepsAmount)
+    const cur = completions.find((c) => c.habitId === h.id && c.date === key);
+    if (
+      cur?.stepsFrom === steps &&
+      amountOn(h, completions, today) === Math.max(steps, cur.stepsManual ?? 0)
+    )
+      continue;
+    setSteps(h.id, key, { from: steps });
   }
 }
 

@@ -40,6 +40,9 @@ public class NotifierReceiver extends BroadcastReceiver {
             WidgetShared.confirmAllClean(context);
             HabitNotifier.afterAction(context, intent);
             WidgetShared.updateAll(context);
+        } else if (HabitNotifier.ACTION_STEPS_SET.equals(action)) {
+            HabitNotifier.onStepsReply(context, intent);
+            WidgetShared.updateAll(context);
         } else if (HabitNotifier.ACTION_PLAN_B.equals(action)) {
             if (habitId != null) WidgetShared.applyPlanB(context, habitId);
             HabitNotifier.afterAction(context, intent);

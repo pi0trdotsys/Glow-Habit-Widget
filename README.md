@@ -212,11 +212,14 @@ przełącznikiem.
 - **Wieczorne rozliczenie** zakazanych jednym powiadomieniem.
 - **Woda z Kropi**: wodę logujesz tylko w [Kropi](https://github.com/pi0trdotsys/Hydration-Buddy), a ml i cel trafiają do Szpili same, od razu po wpisie. Przytrzymanie wody w Szpili dolewa w Kropi.
 - **Zakazane nigdy nie lądują na widżecie**: ekran główny widzi każdy, więc widżety pokazują tylko zadania do zrobienia.
-- **Kroki z opaski**: Mi Fitness (Xiaomi Smart Band), Google Fit, Samsung
-  Health czy Garmin wpisują je za ciebie przez Health Connect. Widzisz, ile
-  naliczyło każde źródło, wybierasz jedno albo „automatycznie”, a przycisk
-  **„Zsynchronizuj opaskę”** otwiera Mi Fitness. Zadanie liczone w tysiącach
-  („8 × 1000”) podłączasz jednym dotknięciem, razem z historią.
+- **Kroki z opaski albo pierścienia**: Mi Fitness (Xiaomi Smart Band), RingConn, Google
+  Fit, Samsung Health czy Garmin wpisują je za ciebie przez Health Connect. Widzisz, ile
+  naliczyło każde źródło i kiedy ostatnio coś wysłało, wybierasz jedno albo
+  „automatycznie”, a przycisk otwiera aplikację, która je zapisuje. Zadanie liczone
+  w tysiącach („8 × 1000”) podłączasz jednym dotknięciem, razem z historią.
+- **Ręczna korekta kroków**: przytrzymaj kafelek kroków i wpisz, ile masz naprawdę.
+  Ta liczba zostaje, dopóki źródło nie naliczy więcej. Gdy od 12:00 kroki stoją na zerze
+  albo prawie, Szpila wyśle powiadomienie, w którym od razu wpiszesz liczbę.
 
 ## ◉ Polski i English, dziewięć motywów
 

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as WishlistRouteImport } from './routes/wishlist'
 import { Route as WidgetRouteImport } from './routes/widget'
 import { Route as SzpilaRouteImport } from './routes/szpila'
+import { Route as StepsRouteImport } from './routes/steps'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ReportRouteImport } from './routes/report'
 import { Route as RecapRouteImport } from './routes/recap'
@@ -35,6 +36,11 @@ const WidgetRoute = WidgetRouteImport.update({
 const SzpilaRoute = SzpilaRouteImport.update({
   id: '/szpila',
   path: '/szpila',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const StepsRoute = StepsRouteImport.update({
+  id: '/steps',
+  path: '/steps',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsRoute = SettingsRouteImport.update({
@@ -90,6 +96,7 @@ export interface FileRoutesByFullPath {
   '/recap': typeof RecapRoute
   '/report': typeof ReportRoute
   '/settings': typeof SettingsRoute
+  '/steps': typeof StepsRoute
   '/szpila': typeof SzpilaRoute
   '/widget': typeof WidgetRoute
   '/wishlist': typeof WishlistRoute
@@ -103,6 +110,7 @@ export interface FileRoutesByTo {
   '/recap': typeof RecapRoute
   '/report': typeof ReportRoute
   '/settings': typeof SettingsRoute
+  '/steps': typeof StepsRoute
   '/szpila': typeof SzpilaRoute
   '/widget': typeof WidgetRoute
   '/wishlist': typeof WishlistRoute
@@ -118,6 +126,7 @@ export interface FileRoutesById {
   '/recap': typeof RecapRoute
   '/report': typeof ReportRoute
   '/settings': typeof SettingsRoute
+  '/steps': typeof StepsRoute
   '/szpila': typeof SzpilaRoute
   '/widget': typeof WidgetRoute
   '/wishlist': typeof WishlistRoute
@@ -134,6 +143,7 @@ export interface FileRouteTypes {
     | '/recap'
     | '/report'
     | '/settings'
+    | '/steps'
     | '/szpila'
     | '/widget'
     | '/wishlist'
@@ -147,6 +157,7 @@ export interface FileRouteTypes {
     | '/recap'
     | '/report'
     | '/settings'
+    | '/steps'
     | '/szpila'
     | '/widget'
     | '/wishlist'
@@ -161,6 +172,7 @@ export interface FileRouteTypes {
     | '/recap'
     | '/report'
     | '/settings'
+    | '/steps'
     | '/szpila'
     | '/widget'
     | '/wishlist'
@@ -176,6 +188,7 @@ export interface RootRouteChildren {
   RecapRoute: typeof RecapRoute
   ReportRoute: typeof ReportRoute
   SettingsRoute: typeof SettingsRoute
+  StepsRoute: typeof StepsRoute
   SzpilaRoute: typeof SzpilaRoute
   WidgetRoute: typeof WidgetRoute
   WishlistRoute: typeof WishlistRoute
@@ -202,6 +215,13 @@ declare module '@tanstack/react-router' {
       path: '/szpila'
       fullPath: '/szpila'
       preLoaderRoute: typeof SzpilaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/steps': {
+      id: '/steps'
+      path: '/steps'
+      fullPath: '/steps'
+      preLoaderRoute: typeof StepsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings': {
@@ -292,6 +312,7 @@ const rootRouteChildren: RootRouteChildren = {
   RecapRoute: RecapRoute,
   ReportRoute: ReportRoute,
   SettingsRoute: SettingsRoute,
+  StepsRoute: StepsRoute,
   SzpilaRoute: SzpilaRoute,
   WidgetRoute: WidgetRoute,
   WishlistRoute: WishlistRoute,
