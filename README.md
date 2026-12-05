@@ -2,12 +2,14 @@
 
 <img src="public/icon-512.png" width="104" alt="Szpila" />
 
-# Szpila
+# Szpila (Glow-Habit-Widget)
+
+**Szpila — offline Android habit tracker with a mean cat, streaks and widgets · Szpila — offline'owy tracker nawyków z wrednym kotem, seriami i widżetami**
 
 **Nawyki z pazurem.**
 Rób to, co chcesz robić. Rzuć to, czego nie chcesz. A jak odpuścisz, wredny kot ci o tym przypomni. Boleśnie.
 
-**Polski** · [English](README.en.md)
+[🇬🇧 English](README.en.md) · 🇵🇱 Polski
 
 <br />
 
@@ -16,6 +18,10 @@ Rób to, co chcesz robić. Rzuć to, czego nie chcesz. A jak odpuścisz, wredny 
 ![Android](https://img.shields.io/badge/Android-7%2B-ff4d5e?style=for-the-badge&labelColor=0b0d11)
 &nbsp;
 ![Offline](https://img.shields.io/badge/100%25-offline-ff4d5e?style=for-the-badge&labelColor=0b0d11)
+&nbsp;
+[![CI](https://github.com/pi0trdotsys/Glow-Habit-Widget/actions/workflows/ci.yml/badge.svg)](https://github.com/pi0trdotsys/Glow-Habit-Widget/actions/workflows/ci.yml)
+&nbsp;
+[![License](https://img.shields.io/github/license/pi0trdotsys/Glow-Habit-Widget)](LICENSE)
 
 <br />
 
@@ -26,6 +32,72 @@ Rób to, co chcesz robić. Rzuć to, czego nie chcesz. A jak odpuścisz, wredny 
 <img src="docs/screenshots/nights.png" width="240" alt="Rachunek za ostatnie noce" />
 
 </div>
+
+<br />
+
+## Funkcje
+
+- Wredny kot z ponad 1500 tekstów dopasowanych do nawyku i sytuacji; tryb „Łagodny”, 3/5/8 docinków dziennie i godziny ciszy.
+- Nawyki do zrobienia i nawyki zakazane (codzienne potwierdzenie „czysto dziś”); dyskretne nawyki nigdy nie pokazują się w powiadomieniach ani na widgetach.
+- Narzędzia po północy: tryb przed snem, strażnik nocy, blokada aplikacji, godzina policyjna i poranny „rachunek za noc”.
+- Poranna blokada social mediów do czasu wykonania porannych nawyków, dzienny limit social mediów i bank minut.
+- Dzień, który układa się sam: przytrzymanie kafelka kończy zadanie, wersje minimum ratujące serię, dni ratunkowe, fokus tygodnia i wyzwania tygodnia.
+- Serie odblokowujące nowe miny i nastroje kota; statystyki z uczciwym porównaniem tydzień do tygodnia, trend 90 dni, miesiąc do miesiąca, eksport CSV i obrazek tygodnia do udostępnienia.
+- Widgety (kot 4×1, następny nawyk, ikony z pierścieniem postępu, lista), stałe powiadomienie z szybkimi przyciskami (powiadomienie na żywo na Androidzie 16+) i kafelek w Szybkich ustawieniach.
+- Kroki i sen z Health Connect (Mi Fitness, RingConn, Google Fit, Samsung Health, Garmin); docinki świadome kalendarza; woda logowana w Kropi.
+- Opcjonalny trener AI na własnym serwerze ([`server/szpila-coach`](server/szpila-coach)).
+- Polski i English, wiele motywów; codzienne kopie zapasowe (ostatnie 14) i aktualizacje w aplikacji weryfikowane sumą kontrolną i podpisem.
+- 100% offline: bez konta, chmury, reklam i śledzenia.
+
+## Technologie
+
+- **Interfejs aplikacji:** React 19, TanStack Start, Tailwind CSS v4, w powłoce **Capacitor 8**; Bun.
+- **Natywny Android (Java/Kotlin):** widgety, powiadomienia, strażnik nocy (usługa pierwszoplanowa + statystyki użycia), blokada nakładką, Health Connect, czas przed ekranem. minSdk 24, compile/target SDK 36.
+- **Opcjonalny serwer trenera:** aplikacja w Pythonie z plikami Dockera w `server/szpila-coach`.
+- **CI:** GitHub Actions.
+
+## Jak zacząć
+
+### Instalacja APK
+
+1. Pobierz plik **`szpila-….apk`** z [Releases](https://github.com/pi0trdotsys/Glow-Habit-Widget/releases/latest).
+2. Otwórz go na telefonie i zezwól na instalację z tego źródła.
+3. Uruchom Szpilę, wybierz język, podaj imię i zgódź się na powiadomienia.
+
+Kolejne wersje instalujesz już z aplikacji: Szpila sama sprawdza, czy jest nowe
+wydanie (przy otwarciu i w tle, także gdy aplikacja jest zamknięta), daje znać
+powiadomieniem i proponuje **Zaktualizuj teraz**. Przed instalacją sprawdza sumę
+kontrolną i podpis. Ręcznie: **Ustawienia → Dane → Wersja aplikacji**.
+
+Na start dostajesz gotowe zadania: mycie zębów, wodę, 8000 kroków, czytanie,
+programowanie, naukę języka, scrollowanie w łóżku i fast food. Zmieniasz je,
+usuwasz albo dodajesz własne z ponad 20 szablonów.
+
+> **Masz Loop 2.x?** To ta sama aplikacja pod nową nazwą. Instaluj na
+> obecną, a dane zostaną. Z wersji 1.x najpierw odinstaluj starą.
+
+### Budowanie ze źródeł
+
+```bash
+bun install
+bun run dev              # web, http://localhost:8080
+bun run test             # testy logiki
+
+bun run build:cap        # statyczny build dla Capacitora
+bun x cap sync android
+cd android
+./gradlew :app:assembleRelease
+```
+
+Wymagany JDK 21. Podpis i pełna lista komend testowych są w sekcji *Dla programistów* na końcu strony.
+
+## Status projektu
+
+Aktywny.
+
+## Licencja
+
+MIT — zobacz [LICENSE](LICENSE).
 
 <br />
 
@@ -249,24 +321,6 @@ podzielone na cztery zakładki: Szpila, Strażnik, Powiadomienia, Dane.
 ---
 
 <br />
-
-## ▸ Instalacja
-
-1. Pobierz plik **`szpila-….apk`** z [Releases](https://github.com/pi0trdotsys/Glow-Habit-Widget/releases/latest).
-2. Otwórz go na telefonie i zezwól na instalację z tego źródła.
-3. Uruchom Szpilę, wybierz język, podaj imię i zgódź się na powiadomienia.
-
-Kolejne wersje instalujesz już z aplikacji: Szpila sama sprawdza, czy jest nowe
-wydanie (przy otwarciu i w tle, także gdy aplikacja jest zamknięta), daje znać
-powiadomieniem i proponuje **Zaktualizuj teraz**. Przed instalacją sprawdza sumę
-kontrolną i podpis. Ręcznie: **Ustawienia → Dane → Wersja aplikacji**.
-
-Na start dostajesz gotowe zadania: mycie zębów, wodę, 8000 kroków, czytanie,
-programowanie, naukę języka, scrollowanie w łóżku i fast food. Zmieniasz je,
-usuwasz albo dodajesz własne z ponad 20 szablonów.
-
-> **Masz Loop 2.x?** To ta sama aplikacja pod nową nazwą. Instaluj na
-> obecną, a dane zostaną. Z wersji 1.x najpierw odinstaluj starą.
 
 ## ▸ Pierwsze 2 minuty, które robią różnicę
 
