@@ -4,7 +4,7 @@
 
 # Szpila (Glow-Habit-Widget)
 
-**Szpila — offline Android habit tracker with a mean cat, streaks and widgets · Szpila — offline'owy tracker nawyków z wrednym kotem, seriami i widżetami**
+**Szpila - offline Android habit tracker with a mean cat, streaks and widgets · Szpila - offline'owy tracker nawyków z wrednym kotem, seriami i widżetami**
 
 **Nawyki z pazurem.**
 Rób to, co chcesz robić. Rzuć to, czego nie chcesz. A jak odpuścisz, wredny kot ci o tym przypomni. Boleśnie.
@@ -97,7 +97,7 @@ Aktywny.
 
 ## Licencja
 
-MIT — zobacz [LICENSE](LICENSE).
+MIT - zobacz [LICENSE](LICENSE).
 
 <br />
 
