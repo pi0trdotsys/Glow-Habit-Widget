@@ -88,7 +88,12 @@ describe("unlocks", () => {
     const open = FACES.filter((f) => isUnlocked(f, p)).map((f) => f.id);
     expect(open).toEqual(["wredny", "kujon", "diabel"]);
     expect(HUMORS.filter((h) => isUnlocked(h, p)).map((h) => h.id)).toEqual(["wredny", "trener"]);
-    expect(isUnlocked(FACES.find((f) => f.id === "dj")!, { ...p, perfectWeeks: 1 })).toBe(true);
+    expect(
+      isUnlocked(
+        FACES.find((f) => f.id === "dj")!,
+        { ...p, perfectWeeks: 1 },
+      ),
+    ).toBe(true);
   });
 
   test("next unlock is the closest one above the best streak", () => {
