@@ -2,12 +2,14 @@
 
 <img src="public/icon-512.png" width="104" alt="Szpila" />
 
-# Szpila
+# Szpila (Glow-Habit-Widget)
+
+**Szpila — offline Android habit tracker with a mean cat, streaks and widgets · Szpila — offline'owy tracker nawyków z wrednym kotem, seriami i widżetami**
 
 **Habits with claws.**
 Do what you want to do. Quit what you don't. Slack off, and a mean cat will remind you. Painfully.
 
-[Polski](README.md) · **English**
+🇬🇧 English · [🇵🇱 Polski](README.md)
 
 <br />
 
@@ -16,6 +18,10 @@ Do what you want to do. Quit what you don't. Slack off, and a mean cat will remi
 ![Android](https://img.shields.io/badge/Android-7%2B-ff4d5e?style=for-the-badge&labelColor=0b0d11)
 &nbsp;
 ![Offline](https://img.shields.io/badge/100%25-offline-ff4d5e?style=for-the-badge&labelColor=0b0d11)
+&nbsp;
+[![CI](https://github.com/pi0trdotsys/Glow-Habit-Widget/actions/workflows/ci.yml/badge.svg)](https://github.com/pi0trdotsys/Glow-Habit-Widget/actions/workflows/ci.yml)
+&nbsp;
+[![License](https://img.shields.io/github/license/pi0trdotsys/Glow-Habit-Widget)](LICENSE)
 
 <br />
 
@@ -26,6 +32,72 @@ Do what you want to do. Quit what you don't. Slack off, and a mean cat will remi
 <img src="docs/screenshots/en/nights.png" width="240" alt="The bill for the last nights" />
 
 </div>
+
+<br />
+
+## Features
+
+- A mean cat with over 1,500 lines matched to the habit and the moment; a "Gentle" mode, 3/5/8 jabs a day and quiet hours.
+- Habits to do and forbidden habits (daily "clean today" confirmation); discreet habits never show in notifications or on widgets.
+- After-midnight tools: bedtime mode, night guard, app block, curfew and a morning "night bill".
+- Morning lock for social media until morning habits are done, a daily social media limit and a minute bank.
+- A self-planning day: hold a tile to complete, minimum versions that save a streak, rescue days, weekly focus and weekly challenges.
+- Streaks that unlock new cat faces and moods; stats with fair week vs week, 90-day trend, month vs month, CSV export and a shareable week picture.
+- Widgets (cat 4×1, next habit, icons with progress ring, list), an ongoing notification with quick buttons (live notification on Android 16+) and a Quick Settings tile.
+- Steps and sleep from Health Connect (Mi Fitness, RingConn, Google Fit, Samsung Health, Garmin); calendar-aware jabs; water logged in Kropi.
+- Optional AI coach on your own server ([`server/szpila-coach`](server/szpila-coach)).
+- Polish and English, many themes; daily backups (last 14) and in-app updates verified by checksum and signature.
+- 100% offline: no account, no cloud, no ads, no tracking.
+
+## Tech stack
+
+- **App UI:** React 19, TanStack Start, Tailwind CSS v4, in a **Capacitor 8** shell; Bun.
+- **Native Android (Java/Kotlin):** widgets, notifications, night guard (foreground service + usage stats), overlay block, Health Connect, screen time. minSdk 24, compile/target SDK 36.
+- **Optional coach server:** Python app with Docker files in `server/szpila-coach`.
+- **CI:** GitHub Actions.
+
+## Getting started
+
+### Install the APK
+
+1. Download **`szpila-….apk`** from [Releases](https://github.com/pi0trdotsys/Glow-Habit-Widget/releases/latest).
+2. Open it on your phone and allow installs from this source.
+3. Launch Szpila, pick a language, tell it your name and allow notifications.
+
+Later versions install from inside the app: Szpila checks for a new release on
+its own (when opened and in the background, even with the app closed), tells you
+with a notification and offers **Update now**. It checks the checksum and
+signature before installing. By hand: **Settings → Data → App version**.
+
+You start with ready-made habits: brush teeth, drink water, 8000 steps, read,
+code, learn a language, scrolling in bed and fast food. Edit them, delete them
+or add your own from 20+ templates.
+
+> **Coming from Loop 2.x?** It's the same app under a new name. Install over
+> it and your data stays. From 1.x, uninstall the old version first.
+
+### Build from source
+
+```bash
+bun install
+bun run dev              # web, http://localhost:8080
+bun run test             # logic tests
+
+bun run build:cap        # static build for Capacitor
+bun x cap sync android
+cd android
+./gradlew :app:assembleRelease
+```
+
+JDK 21 required. Signing and the full list of test commands are in *For developers* at the bottom of this page.
+
+## Project status
+
+Active.
+
+## License
+
+MIT — see [LICENSE](LICENSE).
 
 <br />
 
@@ -249,24 +321,6 @@ Notifications, Data.
 ---
 
 <br />
-
-## ▸ Install
-
-1. Download **`szpila-….apk`** from [Releases](https://github.com/pi0trdotsys/Glow-Habit-Widget/releases/latest).
-2. Open it on your phone and allow installs from this source.
-3. Launch Szpila, pick a language, tell it your name and allow notifications.
-
-Later versions install from inside the app: Szpila checks for a new release on
-its own (when opened and in the background, even with the app closed), tells you
-with a notification and offers **Update now**. It checks the checksum and
-signature before installing. By hand: **Settings → Data → App version**.
-
-You start with ready-made habits: brush teeth, drink water, 8000 steps, read,
-code, learn a language, scrolling in bed and fast food. Edit them, delete them
-or add your own from 20+ templates.
-
-> **Coming from Loop 2.x?** It's the same app under a new name. Install over
-> it and your data stays. From 1.x, uninstall the old version first.
 
 ## ▸ The first 2 minutes that make the difference
 
