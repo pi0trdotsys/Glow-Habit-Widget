@@ -1,0 +1,79 @@
+name: Dependabot auto-merge
+
+# Merges Dependabot pull requests automatically, but only after every other workflow run on the PR
+# has finished green. Rules:
+#   - GitHub Actions updates: merged (major versions included)
+#   - npm / bun updates: merged only when the group has no semver-major update
+#   - everything else (pip, gradle, docker, ...): left for manual review
+# The job never checks out or runs code from the PR, so pull_request_target is safe here.
+on: pull_request_target
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: read
+
+jobs:
+  automerge:
+    name: Merge when CI is green
+    if: github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Fetch Dependabot metadata
+        id: meta
+        uses: dependabot/fetch-metadata@v2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Decide whether this update may be merged automatically
+        id: decide
+        env:
+          ECOSYSTEM: ${{ steps.meta.outputs.package-ecosystem }}
+          UPDATES: ${{ steps.meta.outputs.updated-dependencies-json }}
+        run: |
+          majors=$(jq '[.[] | select(.updateType == "version-update:semver-major")] | length' <<<"$UPDATES")
+          echo "ecosystem=$ECOSYSTEM majors=$majors"
+          allow=false
+          case "$ECOSYSTEM" in
+            github_actions|github-actions) allow=true ;;
+            npm_and_yarn|bun) [ "$majors" -eq 0 ] && allow=true ;;
+          esac
+          echo "allow=$allow" >> "$GITHUB_OUTPUT"
+          if [ "$allow" != true ]; then
+            echo "::notice::Not merged automatically (ecosystem: $ECOSYSTEM, major updates: $majors). Review it manually."
+          fi
+
+      - name: Wait for the other workflows, then merge
+        if: steps.decide.outputs.allow == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          stable=0
+          for i in $(seq 1 160); do
+            runs=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=pull_request&per_page=100" --jq '[.workflow_runs[]]')
+            total=$(jq 'length' <<<"$runs")
+            pending=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
+            failed=$(jq '[.[] | select(.status == "completed" and ((.conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral") | not))] | length' <<<"$runs")
+            ok=$(jq '[.[] | select(.conclusion == "success")] | length' <<<"$runs")
+            echo "poll $i: runs=$total pending=$pending failed=$failed success=$ok"
+            if [ "$failed" -gt 0 ]; then
+              echo "::warning::CI is not green, leaving the PR open."
+              exit 0
+            fi
+            if [ "$total" -gt 0 ] && [ "$pending" -eq 0 ] && [ "$ok" -gt 0 ]; then
+              stable=$((stable + 1))
+            else
+              stable=0
+            fi
+            [ "$stable" -ge 2 ] && break
+            sleep 30
+          done
+          if [ "$stable" -lt 2 ]; then
+            echo "::warning::CI did not finish in time, leaving the PR open."
+            exit 0
+          fi
+          gh pr merge "$PR" --repo "$REPO" --squash --delete-branch
