@@ -36,6 +36,17 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Set up Bun
+        if: matrix.build-mode == 'manual'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      - name: Build web bundle and sync Capacitor
+        if: matrix.build-mode == 'manual'
+        run: |
+          bun install --frozen-lockfile
+          bun run build:cap
+          bun x cap sync android
+
       - name: Initialize CodeQL
         uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
