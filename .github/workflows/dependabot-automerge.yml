@@ -5,8 +5,9 @@ name: Dependabot auto-merge
 #   - GitHub Actions updates: merged (major versions included)
 #   - npm / bun updates: merged only when the group has no semver-major update
 #   - everything else (pip, gradle, docker, ...): left for manual review
-# The job never checks out or runs code from the PR, so pull_request_target is safe here.
-on: pull_request_target
+# Runs on the plain `pull_request` event (GitHub restricts `pull_request_target` on public repositories by
+# default, which makes such a workflow fail at startup). The job never checks out or runs code from the PR.
+on: pull_request
 
 permissions:
   contents: write
@@ -50,11 +51,12 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
+          SELF: ${{ github.run_id }}
           REPO: ${{ github.repository }}
         run: |
           stable=0
           for i in $(seq 1 160); do
-            runs=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=pull_request&per_page=100" --jq '[.workflow_runs[]]')
+            runs=$(gh api "repos/$REPO/actions/runs?head_sha=$SHA&event=pull_request&per_page=100" --jq '[.workflow_runs[] | select(.id != (env.SELF | tonumber))]')
             total=$(jq 'length' <<<"$runs")
             pending=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
             failed=$(jq '[.[] | select(.status == "completed" and ((.conclusion == "success" or .conclusion == "skipped" or .conclusion == "neutral") | not))] | length' <<<"$runs")
