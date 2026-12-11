@@ -10,4 +10,4 @@ permissions:
 
 jobs:
   automerge:
-    uses: pi0trdotsys/ci-workflows/.github/workflows/dependabot-automerge.yml@766baaae79104239e216a3814e7a96cc572983f5 # v1
+    uses: pi0trdotsys/ci-workflows/.github/workflows/dependabot-automerge.yml@766baaae79104239e216a3814e7a96cc572983f5 # v1.0.0
