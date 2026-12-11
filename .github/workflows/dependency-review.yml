@@ -1,0 +1,10 @@
+name: Dependency review
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    uses: pi0trdotsys/ci-workflows/.github/workflows/dependency-review.yml@c33d273ddcd5d70a9ec3d5c7bcccdd788810883b # v1
