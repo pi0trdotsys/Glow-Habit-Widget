@@ -12,4 +12,4 @@ permissions:
 
 jobs:
   osv-scanner:
-    uses: pi0trdotsys/ci-workflows/.github/workflows/osv-scanner.yml@077ccb12df071d250c0fe7743de0f84a63fce65a # v1
+    uses: pi0trdotsys/ci-workflows/.github/workflows/osv-scanner.yml@c33d273ddcd5d70a9ec3d5c7bcccdd788810883b # v1
