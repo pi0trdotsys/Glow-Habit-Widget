@@ -22,6 +22,8 @@ Rób to, co chcesz robić. Rzuć to, czego nie chcesz. A jak odpuścisz, wredny 
 [![CI](https://github.com/pi0trdotsys/Glow-Habit-Widget/actions/workflows/ci.yml/badge.svg)](https://github.com/pi0trdotsys/Glow-Habit-Widget/actions/workflows/ci.yml)
 &nbsp;
 [![License](https://img.shields.io/github/license/pi0trdotsys/Glow-Habit-Widget)](LICENSE)
+&nbsp;
+[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/pi0trdotsys/Glow-Habit-Widget?style=for-the-badge)](https://scorecard.dev/viewer/?uri=github.com/pi0trdotsys/Glow-Habit-Widget)
 
 <br />
 
