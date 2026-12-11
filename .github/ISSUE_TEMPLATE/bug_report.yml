@@ -1,0 +1,31 @@
+name: Bug report
+description: Something does not work as expected
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. ...
+        2. ...
+  - type: input
+    attributes:
+      label: App version
+      description: Version shown in Settings/About, or the release tag
+      placeholder: "e.g. 1.2.0"
+  - type: input
+    attributes:
+      label: Device and Android version
+      description: Phone model and Android version
+      placeholder: "e.g. Pixel 7, Android 14"
+  - type: textarea
+    attributes:
+      label: Logs or screenshots
+      description: Optional. Paste relevant output or drop an image.
