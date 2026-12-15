@@ -6,10 +6,13 @@ on:
     - cron: "18 3 * * 1"
 
 permissions:
-  actions: read
   contents: read
-  security-events: write
 
 jobs:
   osv-scanner:
+    # The scopes the reusable workflow needs (it uploads SARIF to code scanning); set on this job, not at the top.
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
     uses: pi0trdotsys/ci-workflows/.github/workflows/osv-scanner.yml@c33d273ddcd5d70a9ec3d5c7bcccdd788810883b # v1
