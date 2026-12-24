@@ -27,13 +27,27 @@ export function UpdateBody({
               <span className="ml-1 font-normal text-muted-foreground">· {mb(info.size)} MB</span>
             )}
           </div>
-          <ul className={`${title ? "mt-1.5 " : ""}space-y-1 text-xs text-muted-foreground`}>
-            {notesFor(info.notes, isEn())
-              .slice(0, 6)
-              .map((n, i) => (
-                <li key={i}>{n}</li>
-              ))}
-          </ul>
+          {/* every change since the installed version: the list scrolls, the buttons stay put */}
+          <div
+            className={`${title ? "mt-1.5 " : ""}max-h-[45vh] space-y-3 overflow-y-auto overscroll-contain text-xs text-muted-foreground`}
+            tabIndex={0}
+            role="region"
+            aria-label={L("Co się zmieniło", "What changed")}
+            data-update-changes
+          >
+            {info.changes.map((c) => (
+              <section key={c.version}>
+                {info.changes.length > 1 && (
+                  <h3 className="font-semibold text-foreground">{c.version}</h3>
+                )}
+                <ul className="space-y-1">
+                  {notesFor(c.notes, isEn()).map((n, i) => (
+                    <li key={i}>{n}</li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
         </div>
       )}
 

@@ -66,8 +66,9 @@ Do what you want to do. Quit what you don't. Slack off, and a mean cat will remi
 
 Later versions install from inside the app: Szpila checks for a new release on
 its own (when opened and in the background, even with the app closed), tells you
-with a notification and offers **Update now**. It checks the checksum and
-signature before installing. By hand: **Settings → Data → App version**.
+with a notification and offers **Update now**. It lists every change since your
+version, including the versions you skipped, and checks the checksum and signature
+before installing. By hand: **Settings → Data → App version**.
 
 You start with ready-made habits: brush teeth, drink water, 8000 steps, read,
 code, learn a language, scrolling in bed and fast food. Edit them, delete them

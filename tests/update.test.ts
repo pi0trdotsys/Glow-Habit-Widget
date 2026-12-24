@@ -1,10 +1,13 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "bun:test";
 import {
   checkDue,
   compareVersions,
+  fetchReleases,
   laterFor,
+  latestUpdate,
   notesFor,
   parseRelease,
+  RELEASES_API,
   setLater,
 } from "@/lib/update";
 
@@ -107,5 +110,131 @@ describe("in-app updates: release parsing", () => {
     expect(laterFor("2.15.0", now + 60 * 60 * 1000)).toBe(true);
     expect(laterFor("2.16.0", now + 60 * 60 * 1000)).toBe(false);
     expect(laterFor("2.15.0", now + 25 * 60 * 60 * 1000)).toBe(false);
+  });
+});
+
+/** A release as the list endpoint returns it, with `n` numbered changes. */
+const release = (version: string, n: number, over: object = {}) => ({
+  tag_name: `v${version}`,
+  name: `Szpila ${version}`,
+  draft: false,
+  prerelease: false,
+  published_at: "2026-11-28T14:00:00Z",
+  body: Array.from(
+    { length: n },
+    (_, i) => `- **Zmiana ${version}.${i} / Change ${version}.${i}** - opis. / Description.`,
+  ).join("\n"),
+  assets: [
+    {
+      name: `szpila-${version}.apk`,
+      size: 1,
+      digest: null,
+      browser_download_url: `https://github.com/pi0trdotsys/Glow-Habit-Widget/releases/download/v${version}/szpila-${version}.apk`,
+    },
+  ],
+  ...over,
+});
+
+describe("in-app updates: every change since the installed version", () => {
+  const LIST = [
+    release("2.24.0", 2),
+    release("2.23.1", 2),
+    release("2.23.0", 9),
+    release("2.22.0", 1),
+    release("2.21.0", 1),
+  ];
+
+  test("skipped versions are listed too, newest first, up to the installed one", () => {
+    const u = latestUpdate(LIST, "2.22.0")!;
+    expect(u.version).toBe("2.24.0");
+    expect(u.apkName).toBe("szpila-2.24.0.apk");
+    expect(u.changes.map((c) => c.version)).toEqual(["2.24.0", "2.23.1", "2.23.0"]);
+  });
+
+  test("no change is cut off, however long the list", () => {
+    const u = latestUpdate(LIST, "2.20.0")!;
+    const all = u.changes.flatMap((c) => notesFor(c.notes, false));
+    expect(all).toHaveLength(2 + 2 + 9 + 1 + 1);
+    expect(all).toContain("Zmiana 2.23.0.8 - opis.");
+  });
+
+  test("the order GitHub returns does not matter; versions compare numerically", () => {
+    const u = latestUpdate(
+      [release("2.9.0", 1), release("2.10.0", 1), release("2.8.0", 1)],
+      "2.8.0",
+    )!;
+    expect(u.version).toBe("2.10.0");
+    expect(u.changes.map((c) => c.version)).toEqual(["2.10.0", "2.9.0"]);
+  });
+
+  test("a skipped version without an APK still shows its changes, but is never the update", () => {
+    const u = latestUpdate(
+      [
+        release("2.25.0", 1, { assets: [] }),
+        release("2.24.0", 1),
+        release("2.23.0", 1, { assets: [] }),
+      ],
+      "2.22.0",
+    )!;
+    expect(u.version).toBe("2.24.0");
+    expect(u.changes.map((c) => c.version)).toEqual(["2.24.0", "2.23.0"]);
+  });
+
+  test("drafts, pre-releases and odd tags stay out of the list", () => {
+    const u = latestUpdate(
+      [
+        release("2.24.0", 1),
+        release("2.23.5", 1, { draft: true }),
+        release("2.23.4", 1, { prerelease: true }),
+        release("2.23.3", 1, { tag_name: "nightly" }),
+      ],
+      "2.23.0",
+    )!;
+    expect(u.changes.map((c) => c.version)).toEqual(["2.24.0"]);
+  });
+
+  test("no releases, no update", () => {
+    expect(latestUpdate([], "2.24.0")).toBeNull();
+  });
+
+  test("text outside bullets and wrapped bullets are kept", () => {
+    const body =
+      "## Szpila 2.15\n\n- **Tytuł / Title** - opis\n  ciąg dalszy. / text\n  goes on.\n\nMasz 2.13? / On 2.13?";
+    expect(notesFor(body, false)).toEqual(["Tytuł - opis ciąg dalszy.", "Masz 2.13?"]);
+    expect(notesFor(body, true)).toEqual(["Title - text goes on.", "On 2.13?"]);
+  });
+});
+
+describe("in-app updates: reading the release list", () => {
+  const realFetch = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+  const serve = (pages: object[][]) => {
+    const asked: string[] = [];
+    globalThis.fetch = (async (url: string) => {
+      asked.push(url);
+      const page = Number(new URL(url).searchParams.get("page"));
+      return new Response(JSON.stringify(pages[page - 1] ?? []));
+    }) as unknown as typeof fetch;
+    return asked;
+  };
+
+  test("one request while everything fits on one page", async () => {
+    const asked = serve([[release("2.24.0", 1), release("2.23.0", 1)]]);
+    expect(await fetchReleases()).toHaveLength(2);
+    expect(asked).toEqual([`${RELEASES_API}&page=1`]);
+  });
+
+  test("a full page means there may be more", async () => {
+    const page = Array.from({ length: 100 }, (_, i) => release(`3.${200 - i}.0`, 1));
+    const asked = serve([page, [release("3.100.0", 1)]]);
+    expect(await fetchReleases()).toHaveLength(101);
+    expect(asked).toHaveLength(2);
+  });
+
+  test("an HTTP error is reported, not shown as “no update”", async () => {
+    globalThis.fetch = (async () => new Response("", { status: 403 })) as unknown as typeof fetch;
+    expect(fetchReleases()).rejects.toThrow("HTTP 403");
   });
 });

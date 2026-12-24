@@ -1,11 +1,16 @@
-// In-app updates: the latest GitHub release of this repo is the update channel. The app
-// checks it (once a day on start, or from Settings -> Dane), downloads the APK natively,
+// In-app updates: the GitHub releases of this repo are the update channel. The app checks them
+// (on start and return, or from Settings -> Dane), lists every change since the installed
+// version (skipped versions too), downloads the newest APK natively,
 // verifies it (SHA-256 from GitHub, package, newer version, same signing key - see
 // UpdateManager.java) and hands it to the system installer. Android only.
 import { Capacitor, registerPlugin, type PluginListenerHandle } from "@capacitor/core";
 
 export const RELEASES_API =
-  "https://api.github.com/repos/pi0trdotsys/glow-habit-widget/releases/latest";
+  "https://api.github.com/repos/pi0trdotsys/glow-habit-widget/releases?per_page=100";
+/** Releases per page (the most GitHub allows); a full page means there may be another one. */
+const PAGE_SIZE = 100;
+/** GitHub lists at most 1000 releases. */
+const MAX_PAGES = 10;
 /** Only assets from this path are accepted (mirrors UpdateManager.ALLOWED_PREFIX). */
 const ASSET_PREFIX = "https://github.com/pi0trdotsys/glow-habit-widget/releases/download/";
 const CHECK_KEY = "szpila-update-check";
@@ -15,11 +20,20 @@ export const CHECK_EVERY_MS = 3 * 60 * 60 * 1000;
 /** "Później" hides the offer of that version for this long. */
 export const LATER_MS = 24 * 60 * 60 * 1000;
 
+/** What one version changed: the text of its GitHub release. */
+export interface VersionNotes {
+  version: string;
+  notes: string;
+  publishedAt: string;
+}
+
 export interface ReleaseInfo {
   /** "2.12.0" (the tag without the leading "v"). */
   version: string;
   title: string;
   notes: string;
+  /** Every version after the installed one, newest first, this one included. */
+  changes: VersionNotes[];
   apkUrl: string;
   apkName: string;
   size: number;
@@ -44,11 +58,17 @@ interface GithubRelease {
   assets?: GithubAsset[];
 }
 
+/** "2.12.0" for a published release, "" for a draft, a pre-release or an odd tag. */
+function publishedVersion(r: GithubRelease | null | undefined): string {
+  if (!r || r.draft || r.prerelease || !r.tag_name) return "";
+  const version = r.tag_name.replace(/^v/i, "");
+  return /^\d+(\.\d+)*$/.test(version) ? version : "";
+}
+
 /** The release as an update, or null (draft / pre-release / no valid APK asset). */
 export function parseRelease(r: GithubRelease | null | undefined): ReleaseInfo | null {
-  if (!r || r.draft || r.prerelease || !r.tag_name) return null;
-  const version = r.tag_name.replace(/^v/i, "");
-  if (!/^\d+(\.\d+)*$/.test(version)) return null;
+  const version = publishedVersion(r);
+  if (!r || !version) return null;
   const apk = (r.assets ?? []).find(
     (a) =>
       typeof a.browser_download_url === "string" &&
@@ -61,6 +81,7 @@ export function parseRelease(r: GithubRelease | null | undefined): ReleaseInfo |
     version,
     title: r.name || `Szpila ${version}`,
     notes: r.body ?? "",
+    changes: [{ version, notes: r.body ?? "", publishedAt: r.published_at ?? "" }],
     apkUrl: apk.browser_download_url,
     apkName: apk.name ?? "szpila.apk",
     size: apk.size ?? 0,
@@ -87,29 +108,70 @@ export function compareVersions(a: string, b: string): number {
 }
 
 /**
+ * The newest installable release, with the changes of every version after `current`: versions
+ * the user skipped are listed too, also when one of them has no APK (any more).
+ */
+export function latestUpdate(releases: GithubRelease[], current: string): ReleaseInfo | null {
+  const newestFirst = (a: { version: string }, b: { version: string }) =>
+    compareVersions(b.version, a.version);
+  const latest = releases
+    .map(parseRelease)
+    .filter((r) => r !== null)
+    .sort(newestFirst)[0];
+  if (!latest) return null;
+  const changes = releases
+    .map((r) => ({
+      version: publishedVersion(r),
+      notes: r.body ?? "",
+      publishedAt: r.published_at ?? "",
+    }))
+    .filter(
+      (c) =>
+        c.version &&
+        compareVersions(c.version, current) > 0 &&
+        compareVersions(c.version, latest.version) <= 0,
+    )
+    .sort(newestFirst);
+  return changes.length ? { ...latest, changes } : latest;
+}
+
+/**
  * Release notes for the app, in one language. The release bullets look like
  * "- 🔒 **Tytuł / Title** - opis po polsku. / English description."; lines without the
- * " / " split are kept whole. Markdown bold markers are dropped.
+ * " / " split are kept whole. A bullet may wrap onto indented lines, and text outside bullets
+ * counts as a note too, so nothing gets lost; only headings and Markdown bold markers go.
  */
 export function notesFor(notes: string, en: boolean): string[] {
   const side = (s: string) => {
     const i = s.lastIndexOf(" / ");
     return i < 0 ? [s, s] : [s.slice(0, i), s.slice(i + 3)];
   };
-  return notes
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter((l) => l.startsWith("- "))
-    .map((l) => {
-      const text = l.slice(2).replace(/\*\*/g, "").trim();
-      const dash = text.indexOf(" - ");
-      if (dash < 0) return side(text)[en ? 1 : 0];
-      const [hPl, hEn] = side(text.slice(0, dash));
-      const [bPl, bEn] = side(text.slice(dash + 3));
-      // the English title has no emoji of its own: reuse the Polish one's prefix
-      const prefix = hEn === hPl ? "" : (/^[^\p{L}\p{N}]*/u.exec(hPl)?.[0] ?? "");
-      return en ? `${prefix}${hEn} - ${bEn}` : `${hPl} - ${bPl}`;
-    });
+  const items: string[] = [];
+  let wraps = false; // may an indented line continue the last item?
+  for (const line of notes.split(/\r?\n/)) {
+    const text = line.trim();
+    if (/^[-*] /.test(text)) {
+      items.push(text.slice(2));
+      wraps = true;
+    } else if (!text || text.startsWith("#")) {
+      wraps = false;
+    } else if (wraps && /^\s/.test(line)) {
+      items[items.length - 1] += ` ${text}`;
+    } else {
+      items.push(text);
+      wraps = false;
+    }
+  }
+  return items.map((item) => {
+    const text = item.replace(/\*\*/g, "").trim();
+    const dash = text.indexOf(" - ");
+    if (dash < 0) return side(text)[en ? 1 : 0];
+    const [hPl, hEn] = side(text.slice(0, dash));
+    const [bPl, bEn] = side(text.slice(dash + 3));
+    // the English title has no emoji of its own: reuse the Polish one's prefix
+    const prefix = hEn === hPl ? "" : (/^[^\p{L}\p{N}]*/u.exec(hPl)?.[0] ?? "");
+    return en ? `${prefix}${hEn} - ${bEn}` : `${hPl} - ${bPl}`;
+  });
 }
 
 /** Is an automatic check due (at most every 3 h; localStorage, errors = due)? */
@@ -177,12 +239,25 @@ export interface UpdateCheck {
   available: boolean;
 }
 
-/** Asks GitHub for the latest release. Throws on network errors. */
+/** All releases of the app. Throws on network errors. */
+export async function fetchReleases(): Promise<GithubRelease[]> {
+  const all: GithubRelease[] = [];
+  for (let page = 1; page <= MAX_PAGES; page++) {
+    const res = await fetch(`${RELEASES_API}&page=${page}`, {
+      headers: { Accept: "application/vnd.github+json" },
+    });
+    if (!res.ok) throw new Error(`GitHub: HTTP ${res.status}`);
+    const list = (await res.json()) as GithubRelease[];
+    all.push(...list);
+    if (list.length < PAGE_SIZE) break;
+  }
+  return all;
+}
+
+/** Asks GitHub for a newer release and for all changes up to it. Throws on network errors. */
 export async function checkForUpdate(): Promise<UpdateCheck> {
   const current = await currentVersion();
-  const res = await fetch(RELEASES_API, { headers: { Accept: "application/vnd.github+json" } });
-  if (!res.ok) throw new Error(`GitHub: HTTP ${res.status}`);
-  const latest = parseRelease((await res.json()) as GithubRelease);
+  const latest = latestUpdate(await fetchReleases(), current);
   markChecked();
   return {
     current,
