@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="app_background">#0b0d11</color>
+    <color name="splash_background">#08080C</color>
+
+    <!-- The animation ends in the same picture that older Androids show without moving. -->
+    <style name="Base.Theme.App.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/splash_icon</item>
+        <item name="windowSplashScreenAnimationDuration">900</item>
+        <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+    </style>
+
+    <style name="Theme.App.Splash" parent="Base.Theme.App.Splash" />
+</resources>

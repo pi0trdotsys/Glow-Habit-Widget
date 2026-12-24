@@ -1,13 +1,12 @@
 import { useEffect } from "react";
 import { m } from "framer-motion";
-import { Capacitor } from "@capacitor/core";
+import { StudioBadge } from "@/components/StudioBadge";
 import { SzpilaAvatar } from "@/components/Szpila";
 import { L } from "@/lib/i18n";
 
-// In-app splash: the mean cat pops in, a pin flies into its ear (it flinches),
-// then the wordmark rises in and everything fades out. Same art as the app
-// icon ("Kot ze szpilką"). The native splash is hidden as soon as this mounts
-// so the handoff is seamless (same dark background).
+// The splash of the website: the mean cat pops in, a pin flies into its ear (it flinches),
+// then the wordmark rises in and everything fades out. Same art as the app icon ("Kot ze
+// szpilką"). The Android app plays its own, native one (AppSplash.java) and never shows this.
 /** How long the in-app splash stays before fading out (the fade adds SPLASH_FADE_S). */
 export const SPLASH_MS = 700;
 /** Counted from page start (loading/hydration already covered part of it), but the cat + pin get at least this long. */
@@ -16,18 +15,13 @@ const SPLASH_FADE_S = 0.2;
 
 export function SplashScreen({ onDone }: { onDone: () => void }) {
   useEffect(() => {
-    // Hand off from the native splash immediately (native only, no-op on web).
-    if (Capacitor.isNativePlatform()) {
-      void import("@capacitor/splash-screen")
-        .then(({ SplashScreen: Native }) => Native.hide({ fadeOutDuration: 250 }))
-        .catch(() => {});
-    }
     const t = setTimeout(onDone, Math.max(SPLASH_MIN_MS, SPLASH_MS - performance.now()));
     return () => clearTimeout(t);
   }, [onDone]);
 
   return (
     <m.div
+      data-web-splash
       className="fixed inset-0 z-[100] flex flex-col items-center justify-center"
       style={{
         background: "radial-gradient(120% 90% at 50% 42%, #2a0f15 0%, #0d0b10 55%, #07090c 100%)",
@@ -105,6 +99,7 @@ export function SplashScreen({ onDone }: { onDone: () => void }) {
       >
         {L("nawyki z pazurem", "habits with claws")}
       </m.p>
+      <StudioBadge className="absolute bottom-2 text-white" />
     </m.div>
   );
 }

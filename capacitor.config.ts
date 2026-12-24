@@ -5,22 +5,15 @@ const config: CapacitorConfig = {
   appName: "Szpila",
   // Static, client-only SPA build produced by `bun run build:cap`.
   webDir: "dist/client",
+  // Behind the page until its first paint, right after the splash screen (AppSplash.java).
+  backgroundColor: "#0b0d11",
   android: {
     // Allow http://localhost asset serving (default) and keep it self-contained.
   },
   plugins: {
-    SplashScreen: {
-      // The animated in-app splash (src/components/SplashScreen.tsx) hides this
-      // native splash as soon as the web layer is ready. launchShowDuration is
-      // just a safety fallback in case the JS layer never boots.
-      launchShowDuration: 3000,
-      launchAutoHide: true,
-      backgroundColor: "#0b0d11",
-      androidScaleType: "CENTER_CROP",
-      showSpinner: false,
-      splashFullScreen: true,
-      splashImmersive: true,
-    },
+    // The page draws under the system bars (viewport-fit=cover). Until Capacitor finds that out it pads the whole
+    // window, and the logo on the splash screen jumps by the height of the navigation bar.
+    SystemBars: { initialViewportFitValueHint: "cover" },
     LocalNotifications: {
       // Status-bar icon: the cat with the pin (res/drawable/ic_stat_szpila.xml), Szpila red.
       smallIcon: "ic_stat_szpila",

@@ -877,3 +877,8 @@
     color: var(--color-foreground);
   }
 }
+
+/* The Android app has its own, native splash screen (AppSplash.java). Outside the layers, so it wins over the utilities. */
+html[data-native] [data-web-splash] {
+  display: none;
+}
