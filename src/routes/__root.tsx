@@ -32,12 +32,14 @@ import {
   compareVersions,
   laterFor,
   nativeHint,
+  updateRequest,
   updatesSupported,
   type ReleaseInfo,
 } from "../lib/update";
 import { UpdateSheet } from "@/components/UpdateSheet";
 import { BatterySheet } from "@/components/BatterySheet";
 import { SplashScreen } from "@/components/SplashScreen";
+import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 
 /** Runs before the first paint: marks the Android app, which hides the website's splash (styles.css). */
@@ -226,6 +228,8 @@ function RootComponent() {
   // A newer release offers itself ("Nowa wersja" sheet): checked on start and on every return
   // to the front (at most every 3 h), or right away when the phone's background check found one.
   const [update, setUpdate] = useState<ReleaseInfo | null>(null);
+  // "Zaktualizuj" on the notification: the sheet starts the download by itself.
+  const [installNow, setInstallNow] = useState(false);
   useEffect(() => {
     if (!booted || !updatesSupported()) return;
     let busy = false;
@@ -290,9 +294,25 @@ function RootComponent() {
     // A screen the native side asked for (the shopping block's "add to the list" -> /wishlist),
     // read on start and whenever the app comes back to the front.
     if (!Capacitor.isNativePlatform()) return;
+    // The "Nowa Szpila" notification: always answers, also after "Później" or a check a moment ago.
+    const openUpdate = async (install: boolean) => {
+      try {
+        const r = await checkForUpdate();
+        if (r.available && r.latest) {
+          setInstallNow(install);
+          setUpdate(r.latest);
+        } else {
+          toast(L("Masz najnowszą wersję. 👌", "You're on the latest version. 👌"));
+        }
+      } catch {
+        toast(L("Nie udało się sprawdzić (internet?).", "Couldn't check (internet?)."));
+      }
+    };
     const follow = () =>
       void takePendingRoute().then((route) => {
-        if (route) router.history.push(route);
+        const asked = updateRequest(route);
+        if (asked) void openUpdate(asked === "install");
+        else if (route) router.history.push(route);
       });
     follow();
     const onVis = () => document.visibilityState === "visible" && follow();
@@ -335,7 +355,14 @@ function RootComponent() {
         offset={{ bottom: "calc(env(safe-area-inset-bottom) + 6.5rem)" }}
         mobileOffset={{ bottom: "calc(env(safe-area-inset-bottom) + 6.5rem)" }}
       />
-      <UpdateSheet info={update} onClose={() => setUpdate(null)} />
+      <UpdateSheet
+        info={update}
+        installNow={installNow}
+        onClose={() => {
+          setUpdate(null);
+          setInstallNow(false);
+        }}
+      />
       {Capacitor.isNativePlatform() && <BatterySheet hold={!!update} />}
       {!native && (
         <AnimatePresence onExitComplete={() => setBooted(true)}>

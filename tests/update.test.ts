@@ -9,7 +9,9 @@ import {
   parseRelease,
   RELEASES_API,
   setLater,
+  updateRequest,
 } from "@/lib/update";
+import noteVectors from "./update-notes-vectors.json";
 
 // Shape of api.github.com/repos/.../releases/latest for v2.12.0 (trimmed; real values).
 const RELEASE = {
@@ -202,6 +204,28 @@ describe("in-app updates: every change since the installed version", () => {
       "## Szpila 2.15\n\n- **Tytuł / Title** - opis\n  ciąg dalszy. / text\n  goes on.\n\nMasz 2.13? / On 2.13?";
     expect(notesFor(body, false)).toEqual(["Tytuł - opis ciąg dalszy.", "Masz 2.13?"]);
     expect(notesFor(body, true)).toEqual(["Title - text goes on.", "On 2.13?"]);
+  });
+});
+
+describe("in-app updates: the notification", () => {
+  test("a tap shows the sheet, its button also starts the download", () => {
+    expect(updateRequest("/update")).toBe("show");
+    expect(updateRequest("/update?install=1")).toBe("install");
+    expect(updateRequest("/update?install=0")).toBe("show");
+  });
+
+  test("other screens stay ordinary routes", () => {
+    for (const r of ["", "/", "/recap", "/updates", "/wishlist?add=1&app=/update"]) {
+      expect(updateRequest(r)).toBeNull();
+    }
+  });
+
+  // UpdateNoticeTest.java checks the Java copy of notesFor() against the same file.
+  test("the notification lists the same changes as the app", () => {
+    for (const v of noteVectors) {
+      expect(notesFor(v.notes, false)).toEqual(v.pl);
+      expect(notesFor(v.notes, true)).toEqual(v.en);
+    }
   });
 });
 

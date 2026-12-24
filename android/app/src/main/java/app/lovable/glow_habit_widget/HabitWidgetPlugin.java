@@ -583,6 +583,14 @@ public class HabitWidgetPlugin extends Plugin {
         call.resolve(ret);
     }
 
+    /** { version }: the user chose "Później" or "Zaktualizuj" in the app - no notification about it any more. */
+    @PluginMethod
+    public void updateKnown(PluginCall call) {
+        UpdateManager.remember(getContext(), call.getString("version", ""));
+        HabitNotifier.cancelUpdate(getContext());
+        call.resolve();
+    }
+
     /**
      * Asks the system to add the "Szpila: odhacz" Quick Settings tile (Android 13+: a system
      * dialog, the user decides). { result: "added" | "already" | "dismissed" | "unsupported" }.

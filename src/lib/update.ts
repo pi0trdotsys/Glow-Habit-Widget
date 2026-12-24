@@ -195,6 +195,7 @@ export function laterFor(version: string, now = Date.now()): boolean {
 }
 
 export function setLater(version: string, now = Date.now()): void {
+  markKnown(version);
   try {
     localStorage.setItem(LATER_KEY, `${version}|${now}`);
   } catch {
@@ -210,11 +211,23 @@ function markChecked(now = Date.now()) {
   }
 }
 
+/**
+ * What a tapped "Nowa Szpila" notification asks for (WidgetShared.ROUTE_UPDATE): "show" the
+ * "Nowa wersja" sheet, "install" = its "Zaktualizuj" button, so start the download too.
+ * null = an ordinary screen of the app.
+ */
+export function updateRequest(route: string): "show" | "install" | null {
+  const [path, query] = route.split("?");
+  if (path !== "/update") return null;
+  return new URLSearchParams(query).get("install") === "1" ? "install" : "show";
+}
+
 interface UpdatePlugin {
   appVersion(): Promise<{ name: string; code: number }>;
   downloadUpdate(opts: { url: string; sha256: string }): Promise<{ ok: boolean; error?: string }>;
   installUpdate(): Promise<{ status: "started" | "permission" | "missing" }>;
   updateHint(): Promise<{ version: string }>;
+  updateKnown(opts: { version: string }): Promise<void>;
   addListener(
     event: "updateProgress",
     cb: (p: { received: number; total: number }) => void,
@@ -223,6 +236,11 @@ interface UpdatePlugin {
 const Native = registerPlugin<UpdatePlugin>("HabitWidget");
 
 export const updatesSupported = () => Capacitor.isNativePlatform();
+
+/** The user has just decided about this version in the app: no notification about it any more. */
+function markKnown(version: string) {
+  if (updatesSupported()) void Native.updateKnown({ version }).catch(() => {});
+}
 
 export async function currentVersion(): Promise<string> {
   if (!updatesSupported()) return "";
@@ -271,6 +289,7 @@ export async function downloadUpdate(
   info: ReleaseInfo,
   onProgress: (fraction: number) => void,
 ): Promise<void> {
+  markKnown(info.version);
   const h = await Native.addListener("updateProgress", ({ received, total }) =>
     onProgress(total > 0 ? received / total : -1),
   );
@@ -288,8 +307,8 @@ export async function installUpdate(): Promise<"started" | "permission" | "missi
 }
 
 /**
- * A newer version the phone found on its own in the background (UpdateManager.backgroundCheck,
- * which also posted the "Nowa wersja" notification), or "" - forces a check on the next start.
+ * A newer version the phone found on its own in the background (UpdateManager.refresh; it also
+ * posts the "Nowa Szpila" notification), or "" - forces a check on the next start.
  */
 export async function nativeHint(): Promise<string> {
   if (!updatesSupported()) return "";

@@ -49,6 +49,8 @@ export interface NotificationSettings {
   daySummary: boolean;
   /** "Kroki stoją": a push to type in the steps when the source shows 0 or very few (default on). */
   stepsNudge?: boolean;
+  /** "Nowa Szpila": a notification when the phone finds a new version in the background (Android). */
+  updates: boolean;
   /** "Szpila na żywo": pop up the moment a social media app opens at night (Android, usage access). */
   live: boolean;
   liveFrom: string;
@@ -125,6 +127,7 @@ const defaultNotifications: NotificationSettings = {
   review: true,
   reviewAt: "21:30",
   daySummary: true,
+  updates: true,
   live: true,
   liveFrom: "00:00",
   liveUntil: "05:00",

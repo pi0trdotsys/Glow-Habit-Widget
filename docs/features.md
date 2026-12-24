@@ -160,6 +160,7 @@ from the start, and any other forbidden habit becomes private with one switch.
   16 and newer it is a **live notification**, as in Duolingo: the next habit and a coloured bar of the day at the top of the lock screen,
   and the percentage in the status bar.
 - **The evening check-in** settles all forbidden habits in one notification.
+- **A new version** comes as one notification with the list of changes and an **Update** button, also when the app is closed.
 - **The Quick Settings tile** "Szpila: log it" shows the next habit with its progress. A tap logs one step, also on a locked phone, and a
   long press opens Szpila. You add it with one button in Settings → Notifications.
 - **Water from Kropi.** You log water only in [Kropi](https://github.com/pi0trdotsys/Hydration-Buddy), and the millilitres and the goal
