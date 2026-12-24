@@ -80,7 +80,7 @@
     "@capacitor/android": "^8.6.3",
     "@capacitor/cli": "^8.6.3",
     "@eslint/js": "^9.39.5",
-    "@lovable.dev/vite-tanstack-config": "2.28.0",
+    "@lovable.dev/vite-tanstack-config": "2.31.2",
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
