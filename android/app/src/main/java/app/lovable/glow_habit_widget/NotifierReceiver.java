@@ -66,6 +66,7 @@ public class NotifierReceiver extends BroadcastReceiver {
             HabitNotifier.afterAction(context, intent);
         } else {
             // BOOT_COMPLETED / MY_PACKAGE_REPLACED: alarms were cleared.
+            if (UpdateManager.hint(context).isEmpty()) HabitNotifier.cancelUpdate(context); // it's installed now
             WidgetShared.normalizeIfStale(context);
             WidgetShared.updateAll(context);
         }

@@ -1,0 +1,67 @@
+[
+  {
+    "notes": "- 🖼️ **Tydzień jako obrazek / The week as a picture** - w Raporcie przycisk \"Udostępnij tydzień\": karta z procentem tygodnia, różnicą do poprzedniego, słupkami dzień po dniu, tym co szło najlepiej i najsłabiej, serią i niedzielnym komentarzem 🤖, w kolorach twojego motywu. Najpierw podgląd, potem udostępnianie do dowolnej aplikacji. / In Report, \"Share the week\": a card with the week's %, vs last week, day-by-day bars, what went best and worst, the streak and Sunday's 🤖 comment, in your theme's colours. A preview first, then share to any app.\n- 🔒 **Prywatnie / Private** - na obrazku nie ma nazw zakazanych ani dyskretnych zadań. / No forbidden or discreet habit names on the picture.\n",
+    "pl": [
+      "🖼️ Tydzień jako obrazek - w Raporcie przycisk \"Udostępnij tydzień\": karta z procentem tygodnia, różnicą do poprzedniego, słupkami dzień po dniu, tym co szło najlepiej i najsłabiej, serią i niedzielnym komentarzem 🤖, w kolorach twojego motywu. Najpierw podgląd, potem udostępnianie do dowolnej aplikacji.",
+      "🔒 Prywatnie - na obrazku nie ma nazw zakazanych ani dyskretnych zadań."
+    ],
+    "en": [
+      "🖼️ The week as a picture - In Report, \"Share the week\": a card with the week's %, vs last week, day-by-day bars, what went best and worst, the streak and Sunday's 🤖 comment, in your theme's colours. A preview first, then share to any app.",
+      "🔒 Private - No forbidden or discreet habit names on the picture."
+    ]
+  },
+  {
+    "notes": "- 🟰 **Ten sam procent wszędzie / The same percent everywhere** - powiadomienie na żywo (HyperIsland), widżety i aplikacja liczą postęp tak samo: wszystkie zadania (dyskretne bez nazw), a wpadka w ramach limitu liczy się jako zaliczona. / The live notification (HyperIsland), widgets and the app count progress the same way: every habit (discreet ones unnamed), and a slip within the limit counts as kept.\n- 📈 **Wczoraj o tej porze / Yesterday at this time** - pod postępem na ekranie Dziś i w powiadomieniu: \"wczoraj o tej porze 25%\", w aplikacji z różnicą ▲/▼. / Under the progress on Today and in the notification: \"yesterday at this time 25%\", in the app with the ▲/▼ difference.\n",
+    "pl": [
+      "🟰 Ten sam procent wszędzie - powiadomienie na żywo (HyperIsland), widżety i aplikacja liczą postęp tak samo: wszystkie zadania (dyskretne bez nazw), a wpadka w ramach limitu liczy się jako zaliczona.",
+      "📈 Wczoraj o tej porze - pod postępem na ekranie Dziś i w powiadomieniu: \"wczoraj o tej porze 25%\", w aplikacji z różnicą ▲/▼."
+    ],
+    "en": [
+      "🟰 The same percent everywhere - The live notification (HyperIsland), widgets and the app count progress the same way: every habit (discreet ones unnamed), and a slip within the limit counts as kept.",
+      "📈 Yesterday at this time - Under the progress on Today and in the notification: \"yesterday at this time 25%\", in the app with the ▲/▼ difference."
+    ]
+  },
+  {
+    "notes": "## Szpila 2.13 - aktualizacja z aplikacji / in-app updates\n\n- ⬆️ **Aktualizacja z aplikacji / In-app updates** - Ustawienia → Dane → „Wersja aplikacji”: sprawdź, pobierz i zainstaluj bez wchodzenia na GitHuba. Raz dziennie Szpila sama da znać o nowej wersji. / Settings → Data → \"App version\": check, download and install without visiting GitHub. Once a day Szpila tells you about a new version.\n- 🔐 **Bezpiecznie / Safe** - przed instalacją sprawdza sumę SHA-256, nazwę paczki, numer wersji i klucz podpisu. Dane zostają. / Before installing it checks the SHA-256, package name, version and signing key. Your data stays.\n- 🗂️ **Porządek w kopiach / Tidy backups** - Pobrane/Szpila/Kopie (twoje), Kopie/Automatyczne (codzienne, ostatnie 14 dni, z datą w nazwie) i Eksport (CSV). Stare pliki same trafią na miejsce. / Download/Szpila/Kopie (yours), Kopie/Automatyczne (daily, last 14 days, dated names) and Eksport (CSV). Old files move into place on their own.\n- 📋 **Lista kopii / Backup list** - w Ustawienia → Dane widzisz kopie z datami: przywróć albo usuń jednym dotknięciem. Przed przywróceniem obecne dane trafiają do osobnej kopii. / Settings → Data lists your backups by date: restore or delete in one tap. Your current data is saved as a separate copy before a restore.\n\nOstatni raz pobierz APK ręcznie; kolejne wersje zainstalujesz już z aplikacji. / Download this APK by hand one last time; later versions install from inside the app.\n",
+    "pl": [
+      "⬆️ Aktualizacja z aplikacji - Ustawienia → Dane → „Wersja aplikacji”: sprawdź, pobierz i zainstaluj bez wchodzenia na GitHuba. Raz dziennie Szpila sama da znać o nowej wersji.",
+      "🔐 Bezpiecznie - przed instalacją sprawdza sumę SHA-256, nazwę paczki, numer wersji i klucz podpisu. Dane zostają.",
+      "🗂️ Porządek w kopiach - Pobrane/Szpila/Kopie (twoje), Kopie/Automatyczne (codzienne, ostatnie 14 dni, z datą w nazwie) i Eksport (CSV). Stare pliki same trafią na miejsce.",
+      "📋 Lista kopii - w Ustawienia → Dane widzisz kopie z datami: przywróć albo usuń jednym dotknięciem. Przed przywróceniem obecne dane trafiają do osobnej kopii.",
+      "Ostatni raz pobierz APK ręcznie; kolejne wersje zainstalujesz już z aplikacji."
+    ],
+    "en": [
+      "⬆️ In-app updates - Settings → Data → \"App version\": check, download and install without visiting GitHub. Once a day Szpila tells you about a new version.",
+      "🔐 Safe - Before installing it checks the SHA-256, package name, version and signing key. Your data stays.",
+      "🗂️ Tidy backups - Download/Szpila/Kopie (yours), Kopie/Automatyczne (daily, last 14 days, dated names) and Eksport (CSV). Old files move into place on their own.",
+      "📋 Backup list - Settings → Data lists your backups by date: restore or delete in one tap. Your current data is saved as a separate copy before a restore.",
+      "Download this APK by hand one last time; later versions install from inside the app."
+    ]
+  },
+  { "notes": "", "pl": [], "en": [] },
+  {
+    "notes": "## Szpila 2.15\n\n- **Tytuł / Title** - opis\n  ciąg dalszy. / text\n  goes on.\n\nMasz 2.13? / On 2.13?",
+    "pl": ["Tytuł - opis ciąg dalszy.", "Masz 2.13?"],
+    "en": ["Title - text goes on.", "On 2.13?"]
+  },
+  {
+    "notes": "* gwiazdka / star\r\n- bez tłumaczenia\r\n\r\n  osobny akapit",
+    "pl": ["gwiazdka", "bez tłumaczenia", "osobny akapit"],
+    "en": ["star", "bez tłumaczenia", "osobny akapit"]
+  },
+  {
+    "notes": "- 🔒 **Tylko tytuł** - ten sam. / The same.",
+    "pl": ["🔒 Tylko tytuł - ten sam."],
+    "en": ["🔒 Tylko tytuł - The same."]
+  },
+  {
+    "notes": "- **1. Numer / 1. Number** - a - b / c - d",
+    "pl": ["1. Numer - a - b"],
+    "en": ["1. Number - c - d"]
+  },
+  {
+    "notes": "### Nagłówek\n- a / b / c\n\tz tabulatorem",
+    "pl": ["a / b"],
+    "en": ["c z tabulatorem"]
+  }
+]

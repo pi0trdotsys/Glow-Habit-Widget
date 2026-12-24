@@ -247,6 +247,7 @@ export function buildState() {
       reviewAt: toMin(notifications.reviewAt),
       daySummary: notifications.daySummary,
       stepsNudge: notifications.stepsNudge !== false,
+      updates: notifications.updates,
     },
     // "Wczoraj o tej porze" for the live notification: yesterday's % every 15 min (yesterdayCurve).
     yesterdayCurve: yesterdayCurve(habits, completions, today),

@@ -8,6 +8,9 @@ import androidx.activity.OnBackPressedCallback;
 import com.getcapacitor.BridgeActivity;
 
 public class MainActivity extends BridgeActivity {
+    /** The app is on the screen right now: new versions show up in it, not as a notification. */
+    static volatile boolean onScreen;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(HabitWidgetPlugin.class);
@@ -42,7 +45,15 @@ public class MainActivity extends BridgeActivity {
         if (route == null || !route.startsWith("/") || route.startsWith("//")) return false;
         intent.removeExtra(WidgetShared.EXTRA_ROUTE);
         ShopGuard.setPendingRoute(getApplicationContext(), route);
+        // A notification's button doesn't take the notification away by itself.
+        if (route.startsWith(WidgetShared.ROUTE_UPDATE)) HabitNotifier.cancelUpdate(this);
         return true;
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        onScreen = true;
     }
 
     /**
@@ -53,6 +64,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onStop() {
         super.onStop();
+        onScreen = false;
         applyAppIcon();
     }
 

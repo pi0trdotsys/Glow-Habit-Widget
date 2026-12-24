@@ -84,6 +84,14 @@ describe("widget snapshot (read by widgets + notifications)", () => {
     });
   });
 
+  test("the “Nowa wersja Szpili” switch reaches the background check, on by default", () => {
+    expect(buildState().settings.updates).toBe(true);
+    const { notifications, setNotifications } = useHabits.getState();
+    setNotifications({ ...notifications, updates: false });
+    expect(buildState().settings.updates).toBe(false);
+    setNotifications(notifications);
+  });
+
   test("yesterday's open forbidden habits (morning review) exclude screen-judged ones", () => {
     const s = buildState();
     expect(s.yesterday.date).toBe(todayKey(addDays(today, -1)));

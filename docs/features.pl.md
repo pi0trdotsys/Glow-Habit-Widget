@@ -159,6 +159,7 @@ od razu, a każde inne zakazane włączysz jednym przełącznikiem.
   16 i nowszym to **powiadomienie na żywo**, jak w Duolingo: następne zadanie i kolorowy pasek dnia na górze ekranu blokady, a procent w pasku
   statusu.
 - **Wieczorne rozliczenie** załatwia wszystkie zakazane jednym powiadomieniem.
+- **Nowa wersja** to jedno powiadomienie z listą zmian i przyciskiem **Zaktualizuj**, także gdy aplikacja jest zamknięta.
 - **Kafelek w szybkich ustawieniach** „Szpila: odhacz” pokazuje następne zadanie z postępem. Stuknięcie odhacza jeden krok, także na
   zablokowanym telefonie, a przytrzymanie otwiera Szpilę. Dodasz go jednym przyciskiem w Ustawienia → Powiadomienia.
 - **Woda z Kropi.** Wodę zapisujesz tylko w [Kropi](https://github.com/pi0trdotsys/Hydration-Buddy), a mililitry i cel od razu trafiają do
