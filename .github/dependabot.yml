@@ -11,6 +11,14 @@ updates:
       actions:
         patterns: ["*"]
 
+  # New builds of the pinned base image, security fixes included.
+  - package-ecosystem: docker
+    directory: /server/szpila-coach
+    schedule:
+      interval: monthly
+    commit-message:
+      prefix: "chore(deps)"
+
   - package-ecosystem: bun
     directory: /
     schedule:
