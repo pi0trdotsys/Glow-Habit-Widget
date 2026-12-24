@@ -12,4 +12,4 @@ jobs:
       contents: write
       pull-requests: write
       actions: read
-    uses: pi0trdotsys/ci-workflows/.github/workflows/dependabot-automerge.yml@766baaae79104239e216a3814e7a96cc572983f5 # v1.0.0
+    uses: pi0trdotsys/ci-workflows/.github/workflows/dependabot-automerge.yml@c33d273ddcd5d70a9ec3d5c7bcccdd788810883b # v1.1.0
