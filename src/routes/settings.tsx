@@ -576,8 +576,8 @@ function SettingsPage() {
                 </div>
                 <p className="mt-2 text-xs text-muted-foreground">
                   {L(
-                    "Szpila sprawdza nowe wersje w tle i raz o każdej mówi: co się zmieniło i przycisk „Zaktualizuj”. Sama niczego nie instaluje. Od 22 do 8 i w ciszy bez dźwięku.",
-                    "Szpila checks for new versions in the background and tells you once about each: what changed and an “Update” button. It installs nothing by itself. No sound from 22:00 to 8:00 and in quiet hours.",
+                    "Szpila sprawdza nowe wersje w tle i raz o każdej mówi: co się zmieniło i przycisk „Zaktualizuj”. Sama niczego nie instaluje. Od 22 do 8 i w trybie snu bez dźwięku.",
+                    "Szpila checks for new versions in the background and tells you once about each: what changed and an “Update” button. It installs nothing by itself. No sound from 22:00 to 8:00 and in sleep mode.",
                   )}
                 </p>
               </div>
