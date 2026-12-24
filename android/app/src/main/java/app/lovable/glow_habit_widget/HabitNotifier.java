@@ -201,15 +201,17 @@ final class HabitNotifier {
         return NotificationManagerCompat.from(c).areNotificationsEnabled();
     }
 
-    /** Posts a notification after an explicit permission check (it can be revoked at any time). */
-    private static void post(Context c, int id, NotificationCompat.Builder b) {
+    /** Posts a notification after an explicit permission check (it can be revoked at any time); false = refused. */
+    private static boolean post(Context c, int id, NotificationCompat.Builder b) {
         if (Build.VERSION.SDK_INT >= 33
                 && c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-            return;
+            return false;
         }
         try {
             NotificationManagerCompat.from(c).notify(id, b.build());
+            return true;
         } catch (SecurityException ignored) {
+            return false;
         }
     }
 
@@ -935,24 +937,66 @@ final class HabitNotifier {
     }
 
     /**
-     * "Nowa wersja Szpili": the phone checks GitHub in the background (UpdateManager, at most
-     * every 6 h) and says so once per version, even with the app closed. Tapping it opens the
-     * app, which offers the update right away (the "Nowa wersja" sheet).
+     * "Nowa Szpila 2.25.0": the phone checks GitHub in the background (UpdateManager, at most every
+     * 6 h) and says so once per version, also with the app closed, no widgets and all reminders off.
+     * Expanded, it lists what changed since the installed version. It installs nothing by itself.
      */
     static void maybeUpdateNotice(Context c) {
-        String v = UpdateManager.backgroundCheck(c);
-        if (v == null || !canNotify(c)) return;
+        UpdateNotice.check(new UpdateNotice.Phone() {
+            @Override public boolean wanted() { return settings(c).optBoolean("updates", true); }
+            @Override public boolean allowed() { return canNotify(c) && channelOn(c, CH_UPDATE); }
+            @Override public boolean inUse() { return MainActivity.onScreen; }
+            @Override public boolean refresh() { return UpdateManager.refresh(c); }
+            @Override public String found() { return UpdateManager.hint(c); }
+            @Override public String told() { return UpdateManager.told(c); }
+            @Override public boolean show(String version) { return showUpdate(c, version); }
+            @Override public void remember(String version) { UpdateManager.remember(c, version); }
+            @Override public void clear() { cancelUpdate(c); }
+        });
+    }
+
+    private static boolean showUpdate(Context c, String version) {
+        ensureChannels(c);
         boolean en = WidgetShared.en(c);
-        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_UPDATE)
+        String changes = UpdateNotice.summary(UpdateManager.foundChanges(c), en, UpdateNotice.MAX_TEXT);
+        if (changes.isEmpty()) {
+            changes = en ? "Tap to update. Takes a moment, your data stays."
+                : "Stuknij, żeby zaktualizować. Chwila i gotowe, dane zostają.";
+        }
+        JSONObject s = settings(c);
+        return post(c, ID_UPDATE, new NotificationCompat.Builder(c, CH_UPDATE)
             .setSmallIcon(R.drawable.ic_stat_szpila)
             .setColor(WidgetShared.AVOID)
-            .setContentTitle((en ? "⬆️ New Szpila " : "⬆️ Nowa Szpila ") + v)
-            .setContentText(en ? "Tap to update. Takes a moment, your data stays."
-                : "Stuknij, żeby zaktualizować. Chwila i gotowe, dane zostają.")
-            .setAutoCancel(true);
-        PendingIntent open = WidgetShared.openAppIntent(c, 7501);
-        if (open != null) b.setContentIntent(open);
-        post(c, ID_UPDATE, b);
+            .setContentTitle((en ? "⬆️ New Szpila " : "⬆️ Nowa Szpila ") + version)
+            .setContentText(changes.replace('\n', ' '))
+            .setStyle(new NotificationCompat.BigTextStyle().bigText(changes))
+            .setContentIntent(openUpdate(c, 7501, WidgetShared.ROUTE_UPDATE))
+            .addAction(0, en ? "Update" : "Zaktualizuj", openUpdate(c, 7503, WidgetShared.ROUTE_UPDATE + "?install=1"))
+            .setOnlyAlertOnce(true)
+            .setSilent(UpdateNotice.quiet(WidgetShared.nowMinute(), bedtime(s), wake(s)))
+            .setAutoCancel(true));
+    }
+
+    /**
+     * The "Nowa wersja" sheet (Android 12+ lets only an activity open from a notification). Straight
+     * to MainActivity: the launcher alias may be another one by the time it's tapped (AppIcon).
+     */
+    private static PendingIntent openUpdate(Context c, int requestCode, String route) {
+        Intent open = new Intent(c, MainActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .putExtra(WidgetShared.EXTRA_ROUTE, route);
+        return PendingIntent.getActivity(c, requestCode, open, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    static void cancelUpdate(Context c) {
+        NotificationManagerCompat.from(c).cancel(ID_UPDATE);
+    }
+
+    private static boolean channelOn(Context c, String id) {
+        if (Build.VERSION.SDK_INT < 26) return true;
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        NotificationChannel ch = nm == null ? null : nm.getNotificationChannel(id);
+        return ch == null || ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 
     /** "🔒 +2 dyskretne" - discreet habits in a review: a count, never a name. */

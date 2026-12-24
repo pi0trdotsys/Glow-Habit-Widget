@@ -1015,6 +1015,8 @@ final class WidgetShared {
 
     /** Extra for MainActivity: an app screen to open ("/recap"), see ShopGuard.setPendingRoute. */
     static final String EXTRA_ROUTE = "szpila_route";
+    /** Not a screen but the "Nowa wersja" sheet; "?install=1" starts the download (updateRequest in update.ts). */
+    static final String ROUTE_UPDATE = "/update";
 
     /** Opens the app on a given screen (null = wherever it was). */
     static PendingIntent openAppIntent(Context context, int requestCode, String route) {

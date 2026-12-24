@@ -20,6 +20,7 @@ import {
   BedDouble,
   MessageCircleHeart,
   SquareCheck,
+  Sparkles,
 } from "lucide-react";
 import {
   openUsageSettings,
@@ -72,6 +73,7 @@ import { ShopGuardCard } from "@/components/ShopGuardCard";
 import { CalendarCard } from "@/components/CalendarCard";
 import { LiveUpdatesRow } from "@/components/LiveUpdatesRow";
 import { UpdateCard } from "@/components/UpdateCard";
+import { updatesSupported } from "@/lib/update";
 import { BackupsList } from "@/components/BackupsList";
 
 export const Route = createFileRoute("/settings")({
@@ -553,6 +555,33 @@ function SettingsPage() {
                 )}
               </p>
             </div>
+
+            {updatesSupported() && (
+              <div className="rounded-2xl bg-card p-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <Sparkles size={18} className="text-primary" />
+                    <span className="font-medium">
+                      {L("Nowa wersja Szpili", "New Szpila version")}
+                    </span>
+                  </div>
+                  <Toggle
+                    checked={notif.updates}
+                    disabled={permission === "unsupported"}
+                    onChange={async (on) => {
+                      if (!on || (await ensurePermission()))
+                        setNotifications({ ...notif, updates: on });
+                    }}
+                  />
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {L(
+                    "Szpila sprawdza nowe wersje w tle i raz o każdej mówi: co się zmieniło i przycisk „Zaktualizuj”. Sama niczego nie instaluje. Od 22 do 8 i w ciszy bez dźwięku.",
+                    "Szpila checks for new versions in the background and tells you once about each: what changed and an “Update” button. It installs nothing by itself. No sound from 22:00 to 8:00 and in quiet hours.",
+                  )}
+                </p>
+              </div>
+            )}
 
             <CalendarCard onMessage={setMsg} />
 

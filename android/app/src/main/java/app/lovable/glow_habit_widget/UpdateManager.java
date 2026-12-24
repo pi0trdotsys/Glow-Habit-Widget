@@ -2,6 +2,7 @@ package app.lovable.glow_habit_widget;
 
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.Signature;
@@ -19,12 +20,16 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
@@ -38,13 +43,23 @@ final class UpdateManager {
     /** Only release assets of this repository are downloaded. */
     static final String ALLOWED_PREFIX = "https://github.com/pi0trdotsys/glow-habit-widget/releases/download/";
 
-    /** The update channel: the latest (non-draft, non-pre-release) GitHub release. Mirrors update.ts. */
-    static final String RELEASES_API = "https://api.github.com/repos/pi0trdotsys/glow-habit-widget/releases/latest";
-    /** The background check asks GitHub at most this often (any alarm tick may trigger it). */
+    /** The update channel: the (non-draft, non-pre-release) GitHub releases. Mirrors update.ts. */
+    static final String RELEASES_API = "https://api.github.com/repos/pi0trdotsys/glow-habit-widget/releases?per_page=100";
+    /** Releases per page (the most GitHub allows); a full page means there may be another one. */
+    private static final int PAGE_SIZE = 100;
+    /** GitHub lists at most 1000 releases. */
+    private static final int MAX_PAGES = 10;
+    private static final int MAX_PAGE_BYTES = 4 * 1024 * 1024;
+    /** The background check asks GitHub at most this often (any alarm tick may trigger it)... */
     static final long CHECK_EVERY_MS = 6L * 60 * 60 * 1000;
+    /** ...and this long after a try without an answer (offline, GitHub's limit). */
+    static final long RETRY_MS = 60L * 60 * 1000;
     private static final String PREFS = "loop_update";
     private static final String KEY_CHECKED = "checked_at";
     private static final String KEY_FOUND = "found";
+    /** What changed since the installed version: [{version, notes}], newest (= KEY_FOUND) first. */
+    private static final String KEY_CHANGES = "changes";
+    /** The version the user knows about: from the notification, or from the app's own sheet. */
     private static final String KEY_NOTIFIED = "notified";
 
     interface Progress {
@@ -86,11 +101,17 @@ final class UpdateManager {
         }
     }
 
-    /** The release as an update version ("2.15.0"), or "" (draft, pre-release, odd tag, no allowed APK). Pure. */
-    static String usableVersion(JSONObject r) {
+    /** "2.15.0" for a published release, "" for a draft, a pre-release or an odd tag. Pure. */
+    private static String publishedVersion(JSONObject r) {
         if (r == null || r.optBoolean("draft") || r.optBoolean("prerelease")) return "";
         String v = r.optString("tag_name", "").replaceFirst("^[vV]", "");
-        if (!v.matches("\\d+(\\.\\d+)*")) return "";
+        return v.matches("\\d+(\\.\\d+)*") ? v : "";
+    }
+
+    /** The release as an update version ("2.15.0"), or "" (draft, pre-release, odd tag, no allowed APK). Pure. */
+    static String usableVersion(JSONObject r) {
+        String v = publishedVersion(r);
+        if (v.isEmpty()) return "";
         JSONArray assets = r.optJSONArray("assets");
         for (int i = 0; assets != null && i < assets.length(); i++) {
             JSONObject a = assets.optJSONObject(i);
@@ -99,19 +120,64 @@ final class UpdateManager {
         return "";
     }
 
-    /** Asks GitHub for the latest release (blocking - background threads only). */
-    static String fetchLatest() throws Exception {
-        HttpURLConnection con = (HttpURLConnection) new URL(RELEASES_API).openConnection();
+    /**
+     * What an update from `installed` brings: [{version, notes}], newest first, skipped versions
+     * too (also those without an APK); the first one is the update. Empty = nothing newer to
+     * install. Pure; mirrors latestUpdate() in update.ts.
+     */
+    static JSONArray changes(JSONArray releases, String installed) throws JSONException {
+        String latest = "";
+        for (int i = 0; i < releases.length(); i++) {
+            String v = usableVersion(releases.optJSONObject(i));
+            if (!v.isEmpty() && (latest.isEmpty() || compare(v, latest) > 0)) latest = v;
+        }
+        List<JSONObject> found = new ArrayList<>();
+        for (int i = 0; i < releases.length() && !latest.isEmpty(); i++) {
+            JSONObject r = releases.optJSONObject(i);
+            String v = publishedVersion(r);
+            if (v.isEmpty() || compare(v, installed) <= 0 || compare(v, latest) > 0) continue;
+            found.add(new JSONObject().put("version", v).put("notes", r.isNull("body") ? "" : r.optString("body")));
+        }
+        Collections.sort(found, (a, b) -> compare(b.optString("version"), a.optString("version")));
+        return new JSONArray(found);
+    }
+
+    /** The changes of the versions after `installed` only (some may have been installed since). Pure. */
+    static JSONArray newerThan(JSONArray changes, String installed) {
+        JSONArray out = new JSONArray();
+        for (int i = 0; i < changes.length(); i++) {
+            JSONObject c = changes.optJSONObject(i);
+            if (c != null && compare(c.optString("version"), installed) > 0) out.put(c);
+        }
+        return out;
+    }
+
+    /** Asks GitHub for all releases (blocking - background threads only). */
+    static JSONArray fetchReleases() throws Exception {
+        JSONArray all = new JSONArray();
+        for (int page = 1; page <= MAX_PAGES; page++) {
+            JSONArray list = new JSONArray(get(RELEASES_API + "&page=" + page));
+            for (int i = 0; i < list.length(); i++) all.put(list.get(i));
+            if (list.length() < PAGE_SIZE) break;
+        }
+        return all;
+    }
+
+    private static String get(String url) throws Exception {
+        HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
         con.setConnectTimeout(10_000);
         con.setReadTimeout(10_000);
         con.setRequestProperty("Accept", "application/vnd.github+json");
         try (InputStream in = con.getInputStream()) {
-            if (con.getResponseCode() != 200) return "";
+            if (con.getResponseCode() != 200) throw new IllegalStateException("HTTP " + con.getResponseCode());
             java.io.ByteArrayOutputStream buf = new java.io.ByteArrayOutputStream();
             byte[] b = new byte[8192];
             int n;
-            while ((n = in.read(b)) > 0 && buf.size() < 512 * 1024) buf.write(b, 0, n);
-            return usableVersion(new JSONObject(buf.toString("UTF-8")));
+            while ((n = in.read(b)) > 0) {
+                if (buf.size() + n > MAX_PAGE_BYTES) throw new IllegalStateException("Too much data");
+                buf.write(b, 0, n);
+            }
+            return buf.toString("UTF-8");
         } finally {
             con.disconnect();
         }
@@ -119,31 +185,60 @@ final class UpdateManager {
 
     /** A newer version the background check found and the app hasn't installed yet, or "". */
     static String hint(Context c) {
-        String found = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_FOUND, "");
+        String found = prefs(c).getString(KEY_FOUND, "");
         return !found.isEmpty() && compare(found, installedVersionName(c)) > 0 ? found : "";
     }
 
+    /** Is it time to ask GitHub again? Pure. */
+    static boolean due(long last, long now) {
+        return last <= 0 || now < last || now - last >= CHECK_EVERY_MS;
+    }
+
+    /** The "last asked" time that makes the next try due RETRY_MS from now. Pure. */
+    static long afterFailure(long now) {
+        return now - CHECK_EVERY_MS + RETRY_MS;
+    }
+
     /**
-     * Background check (alarm ticks, at most every 6 h): remembers a newer release for the app
-     * (hint) and returns its version the first time it's seen, so the caller notifies once per
-     * version. null = nothing new (or offline / throttled).
+     * Background check (alarm ticks, at most every 6 h; an hour after a failure): remembers a newer
+     * release and its changes for the notification and for the app (hint). false = no answer.
      */
-    static String backgroundCheck(Context c) {
-        android.content.SharedPreferences p = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    static boolean refresh(Context c) {
+        SharedPreferences p = prefs(c);
         long now = System.currentTimeMillis();
-        long last = p.getLong(KEY_CHECKED, 0);
-        if (last > 0 && now >= last && now - last < CHECK_EVERY_MS) return null;
-        p.edit().putLong(KEY_CHECKED, now).apply();
+        if (!due(p.getLong(KEY_CHECKED, 0), now)) return true;
+        p.edit().putLong(KEY_CHECKED, afterFailure(now)).apply();
         try {
-            String latest = fetchLatest();
-            if (latest.isEmpty() || compare(latest, installedVersionName(c)) <= 0) return null;
-            p.edit().putString(KEY_FOUND, latest).apply();
-            if (latest.equals(p.getString(KEY_NOTIFIED, ""))) return null;
-            p.edit().putString(KEY_NOTIFIED, latest).apply();
-            return latest;
+            JSONArray changes = changes(fetchReleases(), installedVersionName(c));
+            String found = changes.length() == 0 ? "" : changes.getJSONObject(0).getString("version");
+            p.edit().putLong(KEY_CHECKED, now).putString(KEY_FOUND, found).putString(KEY_CHANGES, changes.toString()).apply();
+            return true;
         } catch (Exception e) {
-            return null;
+            return false;
         }
+    }
+
+    /** What the found version changes compared to the installed one ([{version, notes}], newest first). */
+    static JSONArray foundChanges(Context c) {
+        try {
+            return newerThan(new JSONArray(prefs(c).getString(KEY_CHANGES, "[]")), installedVersionName(c));
+        } catch (Exception e) {
+            return new JSONArray();
+        }
+    }
+
+    /** The version the user knows about already, or "". */
+    static String told(Context c) {
+        return prefs(c).getString(KEY_NOTIFIED, "");
+    }
+
+    /** The user knows about this version: no (more) notifications about it. */
+    static void remember(Context c, String version) {
+        prefs(c).edit().putString(KEY_NOTIFIED, version).apply();
+    }
+
+    private static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
     static long installedVersionCode(Context c) throws Exception {

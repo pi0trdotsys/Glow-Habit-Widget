@@ -92,7 +92,8 @@ Możesz je zmienić, usunąć albo dodać własne, także z ponad 20 szablonów.
 Od wersji 2.13 aplikacja aktualizuje się sama; w starszych trzeba raz ręcznie zainstalować nowszy plik APK. Szpila pyta GitHuba o nowe
 wersje przy otwarciu, najwyżej co 3 godziny, i w tle, najwyżej co 6 godzin, także gdy aplikacja jest zamknięta. Dostajesz wtedy
 powiadomienie i listę wszystkiego, co zmieniło się od twojej wersji, także w wersjach pominiętych po drodze. **Zaktualizuj teraz** pobiera
-plik i otwiera instalator Androida.
+plik i otwiera instalator Androida. Powiadomienie też pokazuje zmiany i ma przycisk **Zaktualizuj**; przychodzi raz na wersję, w nocy bez
+dźwięku, a wyłączysz je w **Ustawienia → Powiadomienia → Nowa wersja Szpili**.
 
 Przed instalacją Szpila sprawdza, czy plik pochodzi z tego repozytorium, czy zgadza się z sumą SHA-256 podaną przez GitHuba i czy ma ten sam
 podpis co zainstalowana aplikacja. Ręcznie sprawdzisz nową wersję w **Ustawienia → Dane → Wersja aplikacji**.

@@ -92,7 +92,8 @@ Change them, delete them or add your own, also from more than 20 templates.
 From version 2.13 the app updates itself; older versions need a newer APK installed by hand once. Szpila asks GitHub for new versions when
 you open it, at most every 3 hours, and in the background, at most every 6 hours, also when the app is closed. You then get a notification
 and a list of everything that has changed since your version, including the versions you skipped. **Update now** downloads the file and
-opens Android's installer.
+opens Android's installer. The notification shows the changes too and has an **Update** button; it comes once per version, without a sound at
+night, and you can turn it off in **Settings → Notifications → New Szpila version**.
 
 Before installing, Szpila checks that the file comes from this repository, matches the SHA-256 checksum given by GitHub and has the same
 signature as the installed app. To check by hand, go to **Settings → Data → App version**.
