@@ -68,8 +68,9 @@ Rób to, co chcesz robić. Rzuć to, czego nie chcesz. A jak odpuścisz, wredny 
 
 Kolejne wersje instalujesz już z aplikacji: Szpila sama sprawdza, czy jest nowe
 wydanie (przy otwarciu i w tle, także gdy aplikacja jest zamknięta), daje znać
-powiadomieniem i proponuje **Zaktualizuj teraz**. Przed instalacją sprawdza sumę
-kontrolną i podpis. Ręcznie: **Ustawienia → Dane → Wersja aplikacji**.
+powiadomieniem i proponuje **Zaktualizuj teraz**. Wypisuje przy tym wszystkie zmiany
+od twojej wersji do najnowszej, także z wersji pominiętych po drodze. Przed instalacją
+sprawdza sumę kontrolną i podpis. Ręcznie: **Ustawienia → Dane → Wersja aplikacji**.
 
 Na start dostajesz gotowe zadania: mycie zębów, wodę, 8000 kroków, czytanie,
 programowanie, naukę języka, scrollowanie w łóżku i fast food. Zmieniasz je,
