@@ -15,7 +15,7 @@
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation|density"
             android:name=".MainActivity"
             android:label="@string/title_activity_main"
-            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:theme="@style/Theme.App.Splash"
             android:launchMode="singleTask"
             android:exported="true">
             <!-- No MAIN/LAUNCHER here: the launcher entry is one of the .Icon* aliases below. -->

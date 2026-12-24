@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NullPointer Studio mark. Tint it where it is used. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="32dp" android:height="24dp" android:viewportWidth="240" android:viewportHeight="180">
+  <group android:translateX="-136" android:translateY="-122">
+    <path android:pathData="M190,130 Q168,130 168,152 L168,190 Q168,212 146,212 Q168,212 168,234 L168,272 Q168,294 190,294" android:strokeColor="#FFFFFFFF" android:strokeWidth="14" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M322,130 Q344,130 344,152 L344,190 Q344,212 366,212 Q344,212 344,234 L344,272 Q344,294 322,294" android:strokeColor="#FFFFFFFF" android:strokeWidth="14" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M204,275 L204,155 L308,275 L308,155" android:strokeColor="#FFFFFFFF" android:strokeWidth="13" android:strokeLineCap="round" android:strokeLineJoin="round"/>
+    <path android:pathData="M298,285a10,10 0 1,1 20,0a10,10 0 1,1 -20,0z" android:fillColor="#FFFFFFFF"/>
+  </group>
+</vector>

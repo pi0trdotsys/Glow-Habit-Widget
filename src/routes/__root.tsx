@@ -6,7 +6,7 @@ import {
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from "react";
 import { AnimatePresence, LazyMotion } from "framer-motion";
 
 // Animation features load after the first paint (keeps ~90 KB out of the startup bundle).
@@ -39,6 +39,11 @@ import { UpdateSheet } from "@/components/UpdateSheet";
 import { BatterySheet } from "@/components/BatterySheet";
 import { SplashScreen } from "@/components/SplashScreen";
 import { Toaster } from "@/components/ui/sonner";
+
+/** Runs before the first paint: marks the Android app, which hides the website's splash (styles.css). */
+const NATIVE_BOOT = `if(window.androidBridge)document.documentElement.dataset.native="";`;
+
+const never = () => () => {};
 
 function NotFoundComponent() {
   return (
@@ -153,7 +158,7 @@ export const Route = createRootRouteWithContext()({
         { rel: "apple-touch-icon", href: "/icon-192.png" },
       ],
       // Set the theme before the first paint (no dark flash for light-theme users).
-      scripts: [{ children: THEME_BOOT }],
+      scripts: [{ children: THEME_BOOT }, { children: NATIVE_BOOT }],
     };
   },
   shellComponent: RootShell,
@@ -179,6 +184,13 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   const router = useRouter();
   const [showSplash, setShowSplash] = useState(true);
+  // The Android app plays its own, native splash screen (AppSplash.java). The prerendered page
+  // always holds the website's one, so the first render matches it and the next one drops it.
+  const native = useSyncExternalStore(
+    never,
+    () => Capacitor.isNativePlatform(),
+    () => false,
+  );
   // A language switch re-mounts the current screen, so every L() is evaluated again.
   const lang = useHabits((s) => s.language);
   // ...and once more when the (lazily loaded) English lines arrive.
@@ -201,7 +213,8 @@ function RootComponent() {
   // splash has faded out, so the first screen and the fade get the main thread.
   const [booted, setBooted] = useState(false);
   useEffect(() => {
-    const t = setTimeout(() => setBooted(true), 3000); // fallback if the exit never reports
+    // On Android: once the native splash has gone. On the web: a fallback if the exit never reports.
+    const t = setTimeout(() => setBooted(true), Capacitor.isNativePlatform() ? 1000 : 3000);
     return () => clearTimeout(t);
   }, []);
 
@@ -324,9 +337,11 @@ function RootComponent() {
       />
       <UpdateSheet info={update} onClose={() => setUpdate(null)} />
       {Capacitor.isNativePlatform() && <BatterySheet hold={!!update} />}
-      <AnimatePresence onExitComplete={() => setBooted(true)}>
-        {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
-      </AnimatePresence>
+      {!native && (
+        <AnimatePresence onExitComplete={() => setBooted(true)}>
+          {showSplash && <SplashScreen onDone={() => setShowSplash(false)} />}
+        </AnimatePresence>
+      )}
     </LazyMotion>
   );
 }

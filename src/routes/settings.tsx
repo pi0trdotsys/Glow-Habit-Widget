@@ -35,6 +35,7 @@ import { DayGuardCard } from "@/components/DayGuardCard";
 import { LanguageCard } from "@/components/LanguageCard";
 import { ThemeCard } from "@/components/ThemeCard";
 import { SettingsTabs, parseTab, type SettingsTab } from "@/components/SettingsTabs";
+import { StudioBadge } from "@/components/StudioBadge";
 import { DiagnosticsLink } from "@/components/DiagnosticsLink";
 import { addQuickTile } from "@/lib/quick-tile";
 import { Toggle } from "@/components/HabitForm";
@@ -637,6 +638,7 @@ function SettingsPage() {
             "Szpila · habits with claws · offline, no account",
           )}
         </p>
+        <StudioBadge className="text-muted-foreground" />
       </div>
     </AppShell>
   );
