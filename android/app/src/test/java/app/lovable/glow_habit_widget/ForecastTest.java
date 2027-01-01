@@ -130,7 +130,7 @@ public class ForecastTest {
         // Reading already at its minimum, fast food answered clean -> nothing to warn about.
         JSONArray rows = new JSONArray()
             .put(new JSONObject().put("id", "read").put("kind", "build").put("amount", 5).put("target", 20).put("minimum", 5))
-            .put(new JSONObject().put("id", "food").put("kind", "avoid").put("status", "clean"));
+            .put(new JSONObject().put("id", "food").put("kind", "avoid").put("status", "clean").put("answered", true));
         assertTrue(Forecast.morning(state("2026-09-22", rows), report(52, 61, 330), 3,
             "2026-09-23", "2026-09-22", 9 * 60).isEmpty());
         // A clean night on a Thursday: nothing stands out.

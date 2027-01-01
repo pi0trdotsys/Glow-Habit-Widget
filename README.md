@@ -38,7 +38,7 @@ There are more pictures, also of the themes, in [Szpila in detail](docs/features
 
 - **A cat with a line for everything**: over 1,500 jabs matched to the habit and the moment, 3, 5 or 8 a day, with quiet hours and a gentle
   mode.
-- **Habits to do and habits to quit**: for the forbidden ones you confirm "clean today" every day, and the private ones never show in
+- **Habits to do and habits to quit**: a forbidden one is clean until you report a slip, and the private ones never show in
   notifications or on widgets.
 - **Nights without scrolling**: a warning before midnight, jabs when you open social media, a full-screen block, an optional curfew and a
   bill in the morning.

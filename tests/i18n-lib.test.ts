@@ -146,7 +146,7 @@ describe("insights in English", () => {
     const c: Completion[] = [];
     for (let i = 50; i >= 1; i--) {
       const d = addDays(now, -i);
-      if (i % 3 !== 0) c.push(entry(phone, d));
+      if (i % 3 === 0) c.push(entry(phone, d, { slipped: true }));
       c.push(entry(steps, d, { amount: (i + 1) % 3 === 0 ? 4000 : 9000 }));
     }
     en();

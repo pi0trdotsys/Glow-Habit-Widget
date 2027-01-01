@@ -328,8 +328,8 @@ export function HabitForm({
         {avoid && (
           <p className="mt-2 text-center text-xs" style={{ color: AVOID_COLOR }}>
             {L(
-              "Każdego dnia potwierdzasz „dziś czysto”. Brak potwierdzenia = wpadka.",
-              "Every day you confirm “clean today”. No confirmation = slip.",
+              "Dzień jest czysty, dopóki nie zgłosisz wpadki. Nie wlicza się do procentu dnia.",
+              "A day is clean unless you report a slip. It doesn't go into the day's percent.",
             )}
           </p>
         )}

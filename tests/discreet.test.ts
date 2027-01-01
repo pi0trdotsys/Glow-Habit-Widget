@@ -85,13 +85,4 @@ describe("dyskretne: the native snapshot never names them", () => {
     }
     expect(s.habits.find((x) => x.id === sweets.id)).not.toHaveProperty("discreet");
   });
-
-  test("yesterday's open items keep the flag (morning review counts them, never names them)", () => {
-    setSystemTime(new Date(2026, 10, 17, 9, 0)); // morning: yesterday is still open until noon
-    const s = buildState();
-    const it = s.yesterday.items.find((x) => x.id === porn.id)!;
-    expect(it).toMatchObject({ discreet: true });
-    expect(it.name).not.toContain("Porn");
-    expect(s.yesterday.items.find((x) => x.id === sweets.id)).not.toHaveProperty("discreet");
-  });
 });

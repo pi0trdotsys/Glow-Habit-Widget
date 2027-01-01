@@ -9,6 +9,7 @@ import { addDays } from "date-fns";
 import type { Completion, Habit } from "./types";
 import {
   amountOn,
+  autoMinimum,
   countsOn,
   createdKey,
   dayScore,
@@ -16,34 +17,14 @@ import {
   indexEntries,
   isDueOn,
   kindOf,
+  minimumOf,
   todayKey,
   unitLabel,
   fmtNum,
   type EntryIndex,
 } from "./utils";
 
-/** Minimum version of a build habit (0 = none: avoid habits, single checks, target 1). */
-export function minimumOf(h: Habit): number {
-  if (kindOf(h) === "avoid") return 0;
-  const g = goalOf(h);
-  if (g.type === "check" || g.target <= 1) return 0;
-  if (h.minimum != null) return h.minimum > 0 ? Math.min(Math.round(h.minimum), g.target) : 0;
-  return autoMinimum(g.type, g.target, g.step);
-}
-
-/** A quarter of the goal: minutes rounded up to 5, counts up to whole steps. */
-export function autoMinimum(type: "count" | "minutes", target: number, step: number): number {
-  if (target <= 1) return 0;
-  const quarter = target / 4;
-  let m =
-    type === "minutes"
-      ? Math.max(5, Math.ceil(quarter / 5) * 5)
-      : step > 1 && step < target
-        ? Math.max(step, Math.ceil(quarter / step) * step)
-        : Math.max(1, Math.ceil(quarter));
-  if (m >= target) m = type === "minutes" ? Math.max(1, Math.floor(target / 2)) : 0;
-  return m;
-}
+export { autoMinimum, minimumOf };
 
 /** "5 min", "1 szklanka", "2000 kroków". */
 export function minimumLabel(h: Habit): string {

@@ -52,8 +52,8 @@ describe("scrolling in bed judged from screen time", () => {
     expect(avoidStatus(bed, c, addDays(now, -1), now)).toBe("clean");
     expect(avoidStatus(bed, c, addDays(now, -2), now)).toBe("slip");
     const r = weeklyReport([bed], c, now);
-    // Mon + Tue decided (forbidden habits weigh half a habit-day), Wed undecided
-    expect(r.thisWeek.due).toBe(1);
+    // Mon + Tue decided, Wed undecided
+    expect(r.thisWeek.due).toBe(2);
     expect(r.slips.this).toBe(1);
   });
 });

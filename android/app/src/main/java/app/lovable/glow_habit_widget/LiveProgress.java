@@ -34,14 +34,14 @@ final class LiveProgress {
         }
     }
 
-    /** Counted rows as segments, most complete first (stable for equal fractions). */
+    /** The day's rows (WidgetShared.dayRows) as segments, most complete first (stable for equal fractions). */
     static List<Seg> segments(JSONArray rows) {
         List<Seg> out = new ArrayList<>();
         for (int i = 0; i < rows.length(); i++) {
             JSONObject h = rows.optJSONObject(i);
-            if (h == null || !WidgetShared.counts(h)) continue;
+            if (h == null) continue;
             int color = WidgetShared.isAvoid(h) ? WidgetShared.AVOID : WidgetShared.color(h);
-            out.add(new Seg(h.optString("id"), color, WidgetShared.fraction(h)));
+            out.add(new Seg(h.optString("id"), color, WidgetShared.credit(h)));
         }
         // insertion sort keeps the snapshot (plan) order among equals
         for (int i = 1; i < out.size(); i++) {

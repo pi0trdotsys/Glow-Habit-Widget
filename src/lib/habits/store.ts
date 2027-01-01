@@ -1,8 +1,10 @@
+import { addDays } from "date-fns";
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import type { Completion, Habit, HabitColor, HabitSchedule } from "./types";
 import type { FaceId, HumorId } from "./gamification";
 import type { NightReport, NightSleep } from "@/lib/sensors";
+import { endPause, normalizePauses, setPauses, type Pause, type PauseWhy } from "./pause";
 import { stepsAmount, stepsDay } from "./steps-day";
 import { loadEnglishLines, setHumor } from "./szpila";
 import { detectLang, getLang, L, setLang, type Lang } from "@/lib/i18n";
@@ -37,8 +39,13 @@ export interface NotificationSettings {
   /** The nasty sidekick ("Szpila") jabbing you during the day (Android). */
   taunts: boolean;
   tauntLevel: TauntLevel;
-  /** Jabs per day. */
+  /** Moments in the day when Szpila looks whether something is behind (each may become a jab). */
   tauntsPerDay: number;
+  /**
+   * Most notifications a day, all kinds together: the morning report, jabs / steps, the evening
+   * recap (PushBudget.java). The guard's screens and the silent progress bar don't count.
+   */
+  pushLimit: number;
   /** Quiet hours ("tryb snu"): no jabs between bedtime and wake-up. "HH:mm". */
   quietFrom: string;
   quietTo: string;
@@ -122,6 +129,7 @@ const defaultNotifications: NotificationSettings = {
   taunts: true,
   tauntLevel: "hard",
   tauntsPerDay: 5,
+  pushLimit: 3,
   quietFrom: "22:00",
   quietTo: "09:00",
   review: true,
@@ -210,6 +218,11 @@ interface HabitsState {
   setAutoBackup: (on: boolean) => void;
   /** Night-time social media visits per habit day (from the native night guard). */
   nightHits: Record<string, number>;
+  /** "Urlop / choroba": days off the record (src/lib/habits/pause.ts). */
+  pauses: Pause[];
+  /** Pause from today: `days` days, or null = until ended by hand. Replaces a running one. */
+  startPause: (days: number | null, why: PauseWhy, now?: Date) => void;
+  stopPause: (now?: Date) => void;
   mergeNightHits: (hits: Record<string, number>) => void;
   /** "Rachunek za noc" per night (habit day of the evening). */
   nightReports: Record<string, NightReport>;
@@ -498,6 +511,16 @@ export const useHabits = create<HabitsState>()(
       autoBackup: true,
       setAutoBackup: (on) => set({ autoBackup: on }),
       nightHits: {},
+      pauses: [],
+      startPause: (days, why, now = new Date()) =>
+        set((s) => {
+          const from = todayKey(now);
+          const rest = endPause(s.pauses, from, todayKey(addDays(now, -1)));
+          const to = days == null ? null : todayKey(addDays(now, Math.max(1, days) - 1));
+          return { pauses: normalizePauses([...rest, { from, to, why }]) };
+        }),
+      stopPause: (now = new Date()) =>
+        set((s) => ({ pauses: endPause(s.pauses, todayKey(now), todayKey(addDays(now, -1))) })),
       mergeNightHits: (hits) =>
         set((s) => {
           const next = { ...s.nightHits };
@@ -762,6 +785,7 @@ export const useHabits = create<HabitsState>()(
           notifications: s.notifications,
           autoBackup: s.autoBackup,
           nightHits: s.nightHits,
+          pauses: s.pauses,
           nightReports: s.nightReports,
           daySocial: s.daySocial,
           dayLimits: s.dayLimits,
@@ -786,6 +810,7 @@ export const useHabits = create<HabitsState>()(
           notifications: Partial<NotificationSettings>;
           autoBackup: boolean;
           nightHits: Record<string, number>;
+          pauses: unknown;
           nightReports: Record<string, NightReport>;
           daySocial: Record<string, number>;
           dayLimits: Record<string, number>;
@@ -818,6 +843,7 @@ export const useHabits = create<HabitsState>()(
           autoBackup: data.autoBackup ?? s.autoBackup,
           nightHits:
             data.nightHits && typeof data.nightHits === "object" ? data.nightHits : s.nightHits,
+          pauses: Array.isArray(data.pauses) ? normalizePauses(data.pauses) : s.pauses,
           szpila: data.szpila ? { ...defaultLook, ...data.szpila } : s.szpila,
           jabLearn: data.jabLearn ? normalizeJabLearn(data.jabLearn) : s.jabLearn,
           iconFollowsTheme:
@@ -906,6 +932,7 @@ export const useHabits = create<HabitsState>()(
           szpila: { ...defaultLook, ...(p.szpila ?? {}) },
           jabLearn: normalizeJabLearn(p.jabLearn),
           nightHits: p.nightHits ?? {},
+          pauses: normalizePauses(p.pauses),
           nightReports: p.nightReports ?? {},
           daySocial: p.daySocial ?? {},
           dayLimits: p.dayLimits ?? {},
@@ -924,9 +951,11 @@ export const useHabits = create<HabitsState>()(
 
 // Keep Szpila's voice in sync with the chosen humor (also after rehydration).
 setHumor(useHabits.getState().szpila.humor);
+setPauses(useHabits.getState().pauses);
 setLang(useHabits.getState().language);
 if (getLang() === "en") void loadEnglishLines();
 useHabits.subscribe((s) => {
+  setPauses(s.pauses);
   setHumor(s.szpila.humor);
   if (s.language !== getLang()) {
     setLang(s.language);

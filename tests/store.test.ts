@@ -100,8 +100,7 @@ describe("Szpila lines", () => {
     const now = new Date();
     const cleanAll = Array.from({ length: 30 }, (_, i) => entry(ff, addDays(now, -i - 1)));
     expect(memoryLines(ff, cleanAll, "hard", null)).toEqual([]);
-    // two unconfirmed days before yesterday = slips (yesterday itself may still be open until noon)
-    const twoSlips = cleanAll.filter((_, i) => i !== 1 && i !== 2);
+    const twoSlips = cleanAll.map((c, i) => (i === 1 || i === 2 ? { ...c, slipped: true } : c));
     expect(memoryLines(ff, twoSlips, "hard", null)[0]).toContain("2 wpadki");
   });
 

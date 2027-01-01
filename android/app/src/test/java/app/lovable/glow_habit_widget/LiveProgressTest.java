@@ -51,7 +51,8 @@ public class LiveProgressTest {
                 .put("status", "clean").put("target", 1).put("colorHex", "#59e0ad"))
             .put(new JSONObject().put("id", "late").put("name", "late").put("kind", "avoid")
                 .put("source", "screen").put("status", "pending").put("target", 1));
-        List<LiveProgress.Seg> s = LiveProgress.segments(rows);
+        // only forbidden habits tracked: they are the day, without the undecided night
+        List<LiveProgress.Seg> s = LiveProgress.segments(WidgetShared.dayRows(rows));
         assertEquals(1, s.size());
         assertEquals(WidgetShared.AVOID, s.get(0).color);
         assertEquals(100, LiveProgress.progress(s));
@@ -85,7 +86,7 @@ public class LiveProgressTest {
         assertEquals(1f, WidgetShared.fraction(slipOk), 1e-6);   // within the limit: kept, like dayScore
         assertEquals(0f, WidgetShared.fraction(slipOver), 1e-6);
         org.json.JSONObject pending = new org.json.JSONObject().put("v", 2).put("kind", "avoid").put("status", "pending");
-        assertEquals(0f, WidgetShared.fraction(pending), 1e-6);
+        assertEquals(1f, WidgetShared.fraction(pending), 1e-6); // clean by default
         // yesterday's curve: one value per 15 min, the slot that started last
         org.json.JSONArray curve = new org.json.JSONArray();
         for (int i = 0; i <= 96; i++) curve.put(Math.min(100, i));

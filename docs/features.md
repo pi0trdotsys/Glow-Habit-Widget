@@ -112,16 +112,16 @@ of water? Spread evenly from morning to evening.
 - **Minutes from apps.** "Learn a language" counts by itself from Duolingo and Busuu, and reading for example from Kindle or Legimi. What
   you add by hand is counted on top.
 - **The calendar.** No jabs during meetings, also from a work calendar synced to the phone, and suggestions of free slots for your habits.
-- **A fair week.** Forbidden habits count too: a clean day is a plus, a slip above the limit is a minus, and a day without an answer does
-  not count yet.
+- **A fair percent.** Only the habits to do count. The minimum version of a habit is worth 70% of it, and an "N times a week" habit joins
+  in only on the days it is done or cannot wait any longer. Forbidden habits have a counter of their own ("🛡️ 3/4 clean").
 
 ## Forbidden habits
 
 Fast food, scrolling in bed, sweets, porn, skipping meals, impulse shopping, gambling. Add what you do **not** want to do and set a limit,
 for example "at most once a week".
 
-The rule is simple and merciless: every day you confirm **"clean today"**. No answer means a slip. You can still settle yesterday in the
-morning, until 12:00.
+A day is **clean until you report a slip**: tap the habit on the Today screen, also for a slip from yesterday. Slips never lower the day's
+percent, they have their own counter and the limit you set.
 
 **Private habits.** Some of them are nobody's business. Such a habit never shows in notifications, on the lock screen or on widgets, and on
 the Today screen it is below the first screen, so you see it only when you scroll down. Porn, alcohol, cigarettes and gambling are private
@@ -159,7 +159,10 @@ from the start, and any other forbidden habit becomes private with one switch.
 - **The ongoing notification** has a progress bar, the plan and quick buttons: **"+1 glass"**, **"+15 min Read"**, **"✓ Brush"**. On Android
   16 and newer it is a **live notification**, as in Duolingo: the next habit and a coloured bar of the day at the top of the lock screen,
   and the percentage in the status bar.
-- **The evening check-in** settles all forbidden habits in one notification.
+- **Few notifications.** At most 3 a day for everything together (you choose 1, 3, 5 or 8): the morning report, a jab or the question about
+  steps, and the evening recap. Szpila jabs only about what is really late, and after ignored jabs she takes a day off or more. **Skip today**
+  on a jab means silence until tomorrow. Each kind has its own channel, so you can mute one of them in the phone's settings.
+- **Holiday or sick leave** (Settings → Notifications): habits and notifications go quiet, and your streaks and statistics lose nothing.
 - **A new version** comes as one notification with the list of changes and an **Update** button, also when the app is closed.
 - **The Quick Settings tile** "Szpila: log it" shows the next habit with its progress. A tap logs one step, also on a locked phone, and a
   long press opens Szpila. You add it with one button in Settings → Notifications.

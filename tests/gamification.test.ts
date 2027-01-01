@@ -46,14 +46,14 @@ function perfect(days: number, from = 1): Completion[] {
 }
 
 describe("forma", () => {
-  test("day fraction averages habit scores; null when nothing counts", () => {
+  test("day fraction averages the habits to do; null when nothing counts", () => {
     const d = addDays(now, -1);
     const idx = indexEntries([
       entry(water, d, { amount: 4 }),
       entry(read, d, { amount: 20 }),
       entry(food, d),
     ]);
-    expect(dayFraction(habits, idx, d, now)).toBeCloseTo((0.5 + 1 + 1) / 3);
+    expect(dayFraction(habits, idx, d, now)).toBeCloseTo((0.8 + 1) / 2); // water 4/8 over its minimum
     expect(dayFraction(habits, idx, addDays(now, -200), now)).toBeNull(); // before creation
   });
 

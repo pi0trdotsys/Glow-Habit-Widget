@@ -28,19 +28,19 @@ describe("wczoraj o tej porze", () => {
   ];
 
   test("yesterday as it stood at this very minute", () => {
-    // 14:00 yesterday: water 4/8 = 0.5, reading not yet = 0 -> 25%
-    expect(yesterdayAt([water, read], done, NOW)).toBe(25);
+    // 14:00 yesterday: water 4/8 (minimum 2) = 0.7 + 0.3 * 2/6 = 0.8, reading not yet -> 40%
+    expect(yesterdayAt([water, read], done, NOW)).toBe(40);
     // the whole of yesterday: 100%
     expect(Math.round(progressAt([water, read], done, Y, NOW).fraction * 100)).toBe(100);
-    // today now: water 2/8 = 0.25, reading 0 -> 12.5%
-    expect(Math.round(todayProgress([water, read], done, NOW).fraction * 1000)).toBe(125);
+    // today now: water 2/8 = the minimum = 0.7, reading 0 -> 35%
+    expect(Math.round(todayProgress([water, read], done, NOW).fraction * 1000)).toBe(350);
   });
 
   test("the curve for the native side: one value per 15 minutes", () => {
     const curve = yesterdayCurve([water, read], done, NOW)!;
     expect(curve).toHaveLength(97);
     expect(curve[0]).toBe(0);
-    expect(curve[40]).toBe(25); // 10:00
+    expect(curve[40]).toBe(40); // 10:00
     expect(curve[80]).toBe(50); // 20:00: water full, reading not yet
     expect(curve[84]).toBe(100); // 21:00: reading too
     expect(curve[96]).toBe(100);

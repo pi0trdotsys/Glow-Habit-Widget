@@ -38,7 +38,7 @@ Więcej obrazów, także motywy, jest w pliku [Szpila w szczegółach](docs/feat
 
 - **Kot, który ma tekst na wszystko**: ponad 1500 szpil dopasowanych do zadania i sytuacji, 3, 5 albo 8 dziennie, z godzinami ciszy i
   trybem łagodnym.
-- **Nawyki do zrobienia i do rzucenia**: przy zakazanych codziennie potwierdzasz „dziś czysto”, a dyskretne nigdy nie pokazują się w
+- **Nawyki do zrobienia i do rzucenia**: zakazane są czyste, dopóki nie zgłosisz wpadki, a dyskretne nigdy nie pokazują się w
   powiadomieniach ani na widżetach.
 - **Noce bez scrollowania**: ostrzeżenie przed północą, szpile po otwarciu social mediów, blokada na cały ekran, na życzenie cisza nocna i
   rachunek rano.

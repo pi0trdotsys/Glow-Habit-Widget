@@ -19,7 +19,7 @@ describe("habitInsights", () => {
     for (let i = 50; i >= 1; i--) {
       const d = addDays(now, -i);
       const slipped = i % 3 === 0; // every third night is a late one
-      if (!slipped) c.push(entry(phone, d)); // confirmed clean
+      if (slipped) c.push(entry(phone, d, { slipped: true }));
       const afterSlip = (i + 1) % 3 === 0;
       c.push(entry(steps, d, { amount: afterSlip ? 4000 : 9000 }));
       if (i % 2 === 0) c.push(entry(read, d)); // unrelated noise

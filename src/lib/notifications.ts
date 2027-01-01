@@ -16,10 +16,11 @@ import { Capacitor, registerPlugin } from "@capacitor/core";
 import { LocalNotifications } from "@capacitor/local-notifications";
 import type { LocalNotificationSchema } from "@capacitor/local-notifications";
 import { useHabits } from "@/lib/habits/store";
-import { formatMinute, kindOf, planDay, weeklyReport } from "@/lib/habits/utils";
+import { formatMinute, kindOf, planDay, todayKey, weeklyReport } from "@/lib/habits/utils";
 import { SZPILA_EMOJI, SZPILA_NAME, szpilaNow } from "@/lib/habits/szpila";
 import { boostSet } from "@/lib/habits/chain";
 import { focusHabit } from "@/lib/habits/focus";
+import { pauseOn } from "@/lib/habits/pause";
 import { isDiscreet } from "@/lib/habits/discreet";
 import { isEn, L } from "@/lib/i18n";
 
@@ -30,6 +31,7 @@ export type PermissionState = "granted" | "denied" | "default" | "unsupported";
 // 7001-7999 are used natively by HabitNotifier.java.
 const ID_DAILY = 1001;
 const ID_WEEKLY = 2001;
+const ID_BACK = 2002;
 const ID_BOOST_1 = 3001;
 const ID_BOOST_2 = 3002;
 const HABIT_ID_BASE = 100000;
@@ -177,10 +179,10 @@ function reminderBody(habitId: string, name: string): string {
   const h = useHabits.getState().habits.find((x) => x.id === habitId);
   // "Dyskretne": the reminder never names the habit.
   if (h && isDiscreet(h))
-    return L("Masz coś do potwierdzenia w Szpili. 🔒", "Something to confirm in Szpila. 🔒");
+    return L("Masz przypomnienie w Szpili. 🔒", "You have a reminder in Szpila. 🔒");
   if (isEn())
-    return h && kindOf(h) === "avoid" ? `Confirm a day without: ${name}` : `Time for: ${name}`;
-  return h && kindOf(h) === "avoid" ? `Potwierdź, że dziś bez: ${name}` : `Pora na: ${name}`;
+    return h && kindOf(h) === "avoid" ? `Remember, today without: ${name}` : `Time for: ${name}`;
+  return h && kindOf(h) === "avoid" ? `Pamiętaj, dziś bez: ${name}` : `Pora na: ${name}`;
 }
 
 // ---------------------------------------------------------------------------
@@ -254,7 +256,7 @@ async function syncNative(): Promise<void> {
   await cancelAllNative();
   if (perm.display !== "granted") return;
 
-  const { habits, notifications } = useHabits.getState();
+  const { habits, notifications, pauses } = useHabits.getState();
   const schedule: LocalNotificationSchema[] = [];
 
   if (notifications.enabled) {
@@ -305,6 +307,24 @@ async function syncNative(): Promise<void> {
     });
   }
 
+  // Holiday / sick leave: no reminders. They can't start "later" by themselves, so one quiet
+  // note on the first day back brings the user in, and opening the app schedules them again.
+  const pause = pauseOn(todayKey(new Date()), pauses);
+  if (pause) {
+    if (!schedule.length || pause.to == null) return;
+    const [y, m, d] = pause.to.split("-").map(Number);
+    schedule.length = 0;
+    schedule.push({
+      id: ID_BACK,
+      title: "Szpila",
+      body: L(
+        "Przerwa się skończyła. Otwórz aplikację, a przypomnienia wrócą.",
+        "Your break is over. Open the app to bring the reminders back.",
+      ),
+      schedule: { at: new Date(y, m - 1, d + 1, 9, 30) },
+    });
+  }
+
   if (schedule.length) {
     await LocalNotifications.schedule({ notifications: schedule });
   }
@@ -327,7 +347,8 @@ function webTick(): void {
     firedKeys.clear();
   }
   const hhmm = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
-  const { habits, completions, notifications, userName } = useHabits.getState();
+  const { habits, completions, notifications, userName, pauses } = useHabits.getState();
+  if (pauseOn(todayKey(now), pauses)) return; // holiday / sick leave
 
   const fire = (key: string, title: string, body: string) => {
     if (firedKeys.has(key)) return;
@@ -369,6 +390,8 @@ function webTick(): void {
     );
     for (const m of slots) {
       if (formatMinute(m) !== hhmm) continue;
+      const jabs = [...firedKeys].filter((k) => k.startsWith("taunt-")).length;
+      if (jabs >= notifications.pushLimit) continue;
       const { focus } = useHabits.getState();
       const open = habits.filter((h) => !isDiscreet(h)); // never jab about a discreet habit
       const plan = planDay(open, completions, now, boostSet(open, completions, focus, now));

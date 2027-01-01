@@ -1,13 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { addDays, startOfWeek } from "date-fns";
-import {
-  AVOID_SLIP_PENALTY,
-  AVOID_WEIGHT,
-  AVOID_WITHIN_CREDIT,
-  dayWindow,
-  indexEntries,
-  weeklyReport,
-} from "@/lib/habits/utils";
+import { dayWindow, indexEntries, weeklyReport } from "@/lib/habits/utils";
 import type { Completion } from "@/lib/habits/types";
 import { entry, habit } from "./helpers";
 
@@ -24,68 +17,34 @@ const food = habit(
 );
 
 describe("forbidden habits in week vs week", () => {
-  test("a clean day adds at half weight, a slip over the limit subtracts, an open day is out", () => {
+  test("their own row: 1 for a clean day or a slip within the limit, 0 over it", () => {
     const d = addDays(mon, 1);
     const at = (cs: Completion[], h = porn, day = d) => dayWindow(h, indexEntries(cs), day, now);
-    expect(at([entry(porn, d)])).toEqual({ score: AVOID_WEIGHT, due: AVOID_WEIGHT });
-    expect(at([entry(porn, d, { slipped: true })])).toEqual({
-      score: AVOID_WEIGHT * AVOID_SLIP_PENALTY,
-      due: AVOID_WEIGHT,
-    });
-    // within the weekly allowance (the other past days confirmed clean): half credit, not a penalty
-    const foodWeek = [
-      entry(food, mon),
-      entry(food, d, { slipped: true }),
-      entry(food, addDays(mon, 2)),
-    ];
-    expect(at(foodWeek, food)).toEqual({
-      score: AVOID_WEIGHT * AVOID_WITHIN_CREDIT,
-      due: AVOID_WEIGHT,
-    });
-    // today, not answered yet: doesn't count either way
-    expect(at([], porn, now)).toEqual({ score: 0, due: 0 });
+    expect(at([])).toEqual({ score: 1, due: 1 });
+    expect(at([entry(porn, d, { slipped: true })])).toEqual({ score: 0, due: 1 });
+    expect(at([entry(food, d, { slipped: true })], food)).toEqual({ score: 1, due: 1 });
   });
 
-  test("a week of reading with slips scores below the same reading without them", () => {
+  test("slips are counted next to the percent, never inside it", () => {
     const reading: Completion[] = [];
     for (let i = 0; i < 4; i++) {
       reading.push(entry(read, addDays(mon, i), { amount: 20 }));
       reading.push(entry(read, addDays(lastMon, i), { amount: 20 }));
     }
-    const clean = [0, 1, 2, 3].flatMap((i) => [
-      entry(porn, addDays(mon, i)),
-      entry(porn, addDays(lastMon, i)),
-    ]);
     const slips = [0, 1, 2].map((i) => entry(porn, addDays(mon, i), { slipped: true }));
-    const base = weeklyReport([read, porn], [...reading, ...clean], now);
-    expect(base.thisWeek.rate).toBe(100);
-    expect(base.delta).toBe(0);
-    const slipDays = new Set(slips.map((c) => c.date));
-    const bad = weeklyReport(
-      [read, porn],
-      [...reading, ...clean.filter((c) => !slipDays.has(c.date)), ...slips],
-      now,
-    );
-    expect(bad.slips).toEqual({ this: 3, last: 0 });
-    expect(bad.thisWeek.rate).toBeLessThan(base.thisWeek.rate);
-    expect(bad.delta).toBeLessThan(0);
-    // reading fully done but 3 total-ban slips: (4 + 0.5 - 1.5) / (4 + 2) = 50%
-    expect(bad.thisWeek.rate).toBe(50);
+    const r = weeklyReport([read, porn], [...reading, ...slips], now);
+    expect(r.slips).toEqual({ this: 3, last: 0 });
+    expect(r.thisWeek.rate).toBe(100);
+    expect(r.delta).toBe(0);
   });
 
-  test("slips can't push the score below 0 and forgotten build habits still count as 0", () => {
-    const cs = [0, 1, 2, 3].map((i) => entry(porn, addDays(mon, i), { slipped: true }));
-    const r = weeklyReport([read, porn], cs, now);
-    expect(r.thisWeek.rate).toBe(0);
-    expect(r.days.every((d) => d.now == null || d.now >= 0)).toBe(true);
-  });
-
-  test("a habit list of mostly forbidden ones doesn't inflate the score", () => {
+  test("clean forbidden habits don't lift a week with nothing done", () => {
     const many = [1, 2, 3, 4].map((i) => habit({ name: `Zakaz ${i}`, kind: "avoid" }, 60, now));
-    const cs: Completion[] = [];
-    for (let i = 0; i < 4; i++) for (const h of many) cs.push(entry(h, addDays(mon, i)));
-    // nothing read, every forbidden habit clean: 4×4×0.5 = 8 of (4 + 8) = 67%, not 80%
-    const r = weeklyReport([read, ...many], cs, now);
-    expect(r.thisWeek.rate).toBe(67);
+    expect(weeklyReport([read, ...many], [], now).thisWeek.rate).toBe(0);
+  });
+
+  test("with nothing but forbidden habits they are the score", () => {
+    const r = weeklyReport([porn], [entry(porn, mon, { slipped: true })], now);
+    expect(r.thisWeek.rate).toBe(75); // 3 of 4 days
   });
 });
