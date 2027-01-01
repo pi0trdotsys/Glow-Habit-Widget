@@ -45,13 +45,13 @@ public class ProgressFractionTest {
     }
 
     @Test
-    public void undecidedScreenNightDoesNotCount() throws Exception {
+    public void forbiddenHabitsStayOutOfThePercent() throws Exception {
         JSONArray rows = new JSONArray()
             .put(build("steps", 4000, 8000))
-            .put(screenNight("pending"));      // neither done nor missed: left out
-        assertEquals(0.5f, WidgetShared.dayFraction(rows), 1e-6);
+            .put(screenNight("slip"));
+        assertEquals(0.5f, WidgetShared.dayFraction(WidgetShared.dayRows(rows, 2)), 1e-6);
         rows.put(screenNight("clean"));
-        assertEquals(1.5f / 2f, WidgetShared.dayFraction(rows), 1e-6);
+        assertEquals(0.5f, WidgetShared.dayFraction(WidgetShared.dayRows(rows, 2)), 1e-6);
     }
 
     @Test

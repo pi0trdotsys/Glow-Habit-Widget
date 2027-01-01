@@ -114,15 +114,16 @@ wieczora.
   sumują.
 - **Kalendarz.** Żadnych szpil w trakcie spotkań, także z kalendarza służbowego zsynchronizowanego na telefonie, i podpowiedzi wolnych okien
   na zadania.
-- **Uczciwy tydzień.** Zakazane też się liczą: czysty dzień na plus, wpadka ponad limit na minus, a niepotwierdzony dzień jeszcze wcale.
+- **Uczciwy procent.** Liczą się tylko zadania do zrobienia. Wersja minimum daje 70% zadania, a zadanie „kilka razy w tygodniu” wchodzi do
+  dnia dopiero, gdy je zrobisz albo gdy nie da się go już odłożyć. Zakazane mają własny licznik („🛡️ 3/4 czysto”).
 
 ## Zakazane
 
 Fast food, scrollowanie w łóżku, słodycze, pornografia, pomijanie posiłków, impulsywne zakupy, hazard. Dodaj to, czego **nie** chcesz robić,
 i ustaw limit, na przykład „najwyżej raz w tygodniu”.
 
-Zasada jest prosta i bezlitosna: codziennie potwierdzasz **„dziś czysto”**. Brak potwierdzenia to wpadka. Wczoraj rozliczysz jeszcze rano, do
-12:00.
+Dzień jest **czysty, dopóki nie zgłosisz wpadki**: dotknij zadania na ekranie Dziś, także wtedy, gdy wpadka była wczoraj. Wpadki nie obniżają
+procentu dnia, mają własny licznik i limit, który ustawiasz.
 
 **Dyskretne.** Niektóre zakazane to niczyja sprawa. Takie zadanie nie pojawia się w powiadomieniach, na ekranie blokady ani na widżetach, a na
 ekranie Dziś leży pod pierwszym ekranem, więc widzisz je dopiero, gdy przewiniesz w dół. Pornografia, alkohol, papierosy i hazard są dyskretne
@@ -158,7 +159,10 @@ od razu, a każde inne zakazane włączysz jednym przełącznikiem.
 - **Stałe powiadomienie** ma pasek postępu, plan i szybkie przyciski: **„+1 szklanka”**, **„+15 min Czytanie”**, **„✓ Mycie”**. Na Androidzie
   16 i nowszym to **powiadomienie na żywo**, jak w Duolingo: następne zadanie i kolorowy pasek dnia na górze ekranu blokady, a procent w pasku
   statusu.
-- **Wieczorne rozliczenie** załatwia wszystkie zakazane jednym powiadomieniem.
+- **Mało powiadomień.** Najwyżej 3 dziennie na wszystko razem (do wyboru 1, 3, 5 albo 8): poranny raport, szpila albo pytanie o kroki i
+  wieczorne podsumowanie. Szpila odzywa się tylko o tym, co naprawdę leży, a po zignorowanych szpilach robi dzień przerwy albo dłużej.
+  **Dziś odpuść** przy szpili to cisza do jutra. Każdy rodzaj ma osobny kanał, więc jeden wyciszysz w ustawieniach telefonu.
+- **Urlop albo choroba** (Ustawienia → Powiadomienia): zadania i powiadomienia milkną, a serie i statystyki nic nie tracą.
 - **Nowa wersja** to jedno powiadomienie z listą zmian i przyciskiem **Zaktualizuj**, także gdy aplikacja jest zamknięta.
 - **Kafelek w szybkich ustawieniach** „Szpila: odhacz” pokazuje następne zadanie z postępem. Stuknięcie odhacza jeden krok, także na
   zablokowanym telefonie, a przytrzymanie otwiera Szpilę. Dodasz go jednym przyciskiem w Ustawienia → Powiadomienia.

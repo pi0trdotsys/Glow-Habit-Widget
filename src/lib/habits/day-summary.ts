@@ -14,6 +14,7 @@ import {
   indexEntries,
   isDueOn,
   kindOf,
+  progressAt,
   todayKey,
   unitLabel,
   type EntryIndex,
@@ -224,9 +225,9 @@ export function generalTips(
   const late: number[] = [];
   for (let i = 42; i >= 1; i--) {
     const d = addDays(now, -i);
-    const counted = habits.filter((h) => countsOn(h, idx, d, now));
-    if (counted.length === 0) continue;
-    const frac = avg(counted.map((h) => dayScore(h, idx, d, now)));
+    const p = progressAt(habits, idx, d, now);
+    if (!p.total) continue;
+    const frac = p.fraction;
     // only days that got started at all: an empty day says nothing about when to start
     const first = firstLog(completions, ids, todayKey(d));
     if (first == null) continue;

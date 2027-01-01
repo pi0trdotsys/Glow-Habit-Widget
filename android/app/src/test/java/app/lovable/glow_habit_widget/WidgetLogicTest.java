@@ -58,7 +58,8 @@ public class WidgetLogicTest {
 
     @Test
     public void avoidRows() throws Exception {
-        assertTrue(WidgetShared.isPending(avoid("pending", null)));
+        assertFalse(WidgetShared.isPending(avoid("pending", null))); // clean until a slip is reported
+        assertTrue(WidgetShared.isDone(avoid("pending", null)));
         assertTrue(WidgetShared.isDone(avoid("clean", null)));
         assertFalse(WidgetShared.isDone(avoid("slip", null)));
         assertEquals(0f, WidgetShared.fraction(avoid("slip", null)), 0);

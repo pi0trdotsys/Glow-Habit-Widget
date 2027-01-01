@@ -74,7 +74,7 @@ describe("planDay", () => {
     expect(names[0]).toBe("Picie wody"); // behind schedule
     expect(names).not.toContain("Mycie zębów"); // done
     expect(names).not.toContain("Telefon do późna"); // judged automatically
-    expect(names.at(-1)).toBe("Fast food"); // confirmation comes later in the evening
+    expect(names).not.toContain("Fast food"); // clean by default, nothing to do
     expect(plan[0].left).toBe(5);
   });
 });

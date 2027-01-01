@@ -137,8 +137,8 @@ export function HabitTile({ habit, compact = false }: Props) {
       if (avoid) {
         const prev = status;
         if (prev === "clean") {
-          setAvoid(habit.id, key, null);
-          toast(`↩️ ${L("Cofnięto", "Undone")}: ${habit.name}`, { duration: 2500 });
+          // Clean already (by default): the habit's page is where a slip gets reported.
+          navigate({ to: "/habits/$id", params: { id: habit.id } });
           return;
         }
         setAvoid(habit.id, key, "clean");

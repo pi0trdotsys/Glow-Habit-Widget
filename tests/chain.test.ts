@@ -107,9 +107,9 @@ describe("never twice in a row", () => {
     ).toBe(false);
   });
 
-  test("avoid habits: a slip yesterday -> rescue until today is clean", () => {
+  test("avoid habits: clean by default, so a slip yesterday needs no rescue", () => {
     const f = food();
-    expect(rescueOn(f, [entry(f, yesterday, { slipped: true })], now)).toBe(true);
+    expect(rescueOn(f, [entry(f, yesterday, { slipped: true })], now)).toBe(false);
     expect(rescueOn(f, [entry(f, yesterday, { slipped: true }), entry(f, now)], now)).toBe(false);
     expect(rescueOn(f, [entry(f, yesterday)], now)).toBe(false);
   });

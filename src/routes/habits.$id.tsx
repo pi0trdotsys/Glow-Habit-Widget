@@ -274,8 +274,8 @@ function HabitDetail() {
         <p className="mt-2 text-xs text-muted-foreground">
           {avoid
             ? L(
-                "Czerwone = czysty dzień, szare = wpadka (niepotwierdzony dzień też). Dotknij, by przełączyć.",
-                "Red = clean day, grey = slip (unconfirmed days too). Tap to flip.",
+                "Czerwone = czysty dzień, szare = wpadka. Dotknij, by przełączyć.",
+                "Red = clean day, grey = slip. Tap to flip.",
               )
             : L(
                 "Im mocniejszy kolor, tym bliżej celu. Dotknij dnia, by zaliczyć go w całości lub wyczyścić.",

@@ -14,6 +14,7 @@ import {
   indexEntries,
   countsOn,
   kindOf,
+  progressAt,
   todayKey,
   unitLabel,
 } from "./utils";
@@ -168,21 +169,13 @@ export function monthGrid(
   for (let i = 0; i < 42; i++) {
     const d = addDays(start, i);
     const key = todayKey(d);
-    let due = 0;
-    let sum = 0;
-    if (key <= todayK) {
-      for (const h of habits) {
-        if (!countsOn(h, idx, d, now) || h.schedule.type === "timesPerWeek") continue;
-        due++;
-        sum += dayScore(h, idx, d, now);
-      }
-    }
+    const p = key <= todayK ? progressAt(habits, idx, d, now) : null;
     out.push({
       date: d,
       key,
       inMonth: d.getMonth() === month.getMonth(),
       future: key > todayK,
-      rate: due ? Math.round((sum / due) * 100) : null,
+      rate: p?.total ? Math.round(p.fraction * 100) : null,
     });
   }
   return out;

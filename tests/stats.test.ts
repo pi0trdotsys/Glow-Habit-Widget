@@ -41,10 +41,10 @@ describe("90-day trend", () => {
     expect(s).toHaveLength(90);
     expect(s[89].key).toBe(key(now));
     expect(s[0].key).toBe(key(addDays(now, -89)));
-    // odd days ago: water 100% + clean 100% = 100; even: 0% + 100% = 50
+    // odd days ago: water 100%; even: 0% (the clean forbidden habit doesn't lift it)
     expect(s[88].pct).toBe(100); // yesterday (1 day ago)
-    expect(s[87].pct).toBe(50);
-    expect(s[80].avg).toBeGreaterThanOrEqual(50);
+    expect(s[87].pct).toBe(0);
+    expect(s[80].avg).toBeGreaterThanOrEqual(40);
     expect(s[80].avg).toBeLessThanOrEqual(100);
   });
 

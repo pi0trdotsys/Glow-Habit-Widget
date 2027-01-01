@@ -266,7 +266,7 @@ function csvWords() {
   return pick(
     {
       header: CSV_HEADER_PL,
-      avoid: { clean: "czysto", slip: "wpadka", pending: "do potwierdzenia" },
+      avoid: { clean: "czysto", slip: "wpadka", pending: "nieocenione" },
       done: "zrobione",
       partly: "częściowo",
       no: "nie",

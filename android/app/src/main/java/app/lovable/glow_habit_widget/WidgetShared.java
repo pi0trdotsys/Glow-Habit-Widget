@@ -78,8 +78,20 @@ final class WidgetShared {
     }
 
     static JSONArray habits(Context c) {
-        JSONArray a = state(c).optJSONArray("habits");
+        JSONObject s = state(c);
+        // A holiday / sick day has no tasks anywhere: widgets, notifications, the morning lock.
+        JSONArray a = pausedOn(s.optJSONObject("pause"), today()) ? null : s.optJSONArray("habits");
         return a != null ? a : new JSONArray();
+    }
+
+    /** Is `day` within the snapshot's "pause" ({from, to | null}, src/lib/habits/pause.ts)? Pure. */
+    static boolean pausedOn(JSONObject pause, String day) {
+        if (pause == null || pause.optString("from").isEmpty() || day.compareTo(pause.optString("from")) < 0) return false;
+        return pause.isNull("to") || day.compareTo(pause.optString("to")) <= 0;
+    }
+
+    static boolean paused(Context c) {
+        return pausedOn(state(c).optJSONObject("pause"), today());
     }
 
     /** Today's date as YYYY-MM-DD in local time (matches the web app's keys). */
@@ -145,8 +157,42 @@ final class WidgetShared {
 
     static boolean isDone(JSONObject h) {
         if (!isV2(h)) return h.optBoolean("done");
-        if (isAvoid(h)) return "clean".equals(h.optString("status"));
+        if (isAvoid(h)) return "clean".equals(avoidStatus(h));
         return amount(h) >= target(h);
+    }
+
+    /**
+     * "clean" unless a slip was reported (older snapshots: "pending" too); only a screen-judged
+     * night stays "pending" until the screen time decides. Mirrors avoidStatus() in utils.ts.
+     */
+    static String avoidStatus(JSONObject h) {
+        String st = h.optString("status");
+        if ("slip".equals(st) || "clean".equals(st)) return st;
+        return isAutoScreen(h) ? "pending" : "clean";
+    }
+
+    /** Monday = 0 .. Sunday = 6. */
+    static int weekdayMon0(Calendar c) {
+        return (c.get(Calendar.DAY_OF_WEEK) + 5) % 7;
+    }
+
+    /**
+     * An "N times a week" row that may be skipped today: the quota is met or there are still more
+     * days than times left. Mirrors weeklyNeeded() in utils.ts. Pure.
+     */
+    static boolean optionalOn(JSONObject h, int weekday) {
+        if (!h.has("weekTarget")) return false;
+        int left = h.optInt("weekTarget") - h.optInt("weekDone");
+        return left <= 0 || left < 7 - weekday;
+    }
+
+    static boolean optionalToday(JSONObject h) {
+        return optionalOn(h, weekdayMon0(Calendar.getInstance()));
+    }
+
+    /** The week's quota was met before today: nothing left to suggest. */
+    static boolean quotaMet(JSONObject h) {
+        return h.has("weekTarget") && h.optInt("weekDone") >= h.optInt("weekTarget");
     }
 
     /**
@@ -159,7 +205,6 @@ final class WidgetShared {
         return "clean".equals(s) || "slip".equals(s);
     }
 
-    /** Rows that count toward today's totals (see counts). */
     /**
      * Home-screen widgets never show forbidden ("avoid") habits - the screen is
      * visible to anyone, and some of those habits are personal. Build rows only.
@@ -186,46 +231,54 @@ final class WidgetShared {
     }
 
     /**
-     * Today's totals for widgets: like the app, every habit counts (forbidden and discreet ones
-     * too, never named) - the widgets show only build habits, but the "2/8 · 46%" matches.
+     * The rows in today's percent: habits to do, weekly ones only when done or due for real
+     * (optionalToday). With nothing but forbidden habits, those. Mirrors progressAt() in utils.ts.
      */
+    static JSONArray dayRows(JSONArray rows, int weekday) {
+        JSONArray build = new JSONArray();
+        JSONArray avoid = new JSONArray();
+        boolean any = false;
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject h = rows.optJSONObject(i);
+            if (h == null) continue;
+            if (isAvoid(h)) {
+                if (counts(h)) avoid.put(h);
+                continue;
+            }
+            any = true;
+            if (isDone(h) || !optionalOn(h, weekday)) build.put(h);
+        }
+        return any ? build : avoid;
+    }
+
+    static JSONArray dayRows(JSONArray rows) {
+        return dayRows(rows, weekdayMon0(Calendar.getInstance()));
+    }
+
+    /** Today's totals for widgets, the same as in the app and the progress notification. */
     static int widgetTotal(Context c) {
-        JSONArray h = habits(c);
-        int n = 0;
-        for (int i = 0; i < h.length(); i++) if (counts(h.optJSONObject(i))) n++;
-        return n;
+        return dayRows(habits(c)).length();
     }
 
     static int widgetDone(Context c) {
-        JSONArray h = habits(c);
-        int d = 0;
-        for (int i = 0; i < h.length(); i++) {
-            JSONObject r = h.optJSONObject(i);
-            if (r != null && counts(r) && kept(r)) d++;
-        }
-        return d;
+        return keptCount(dayRows(habits(c)));
     }
 
-    /**
-     * Today's progress over the widget rows, 0..1: the average of every counted row's
-     * {@link #fraction}, so partial amounts count (6000 of 8000 steps = 0.75 of that habit),
-     * not only finished rows. Same rule as the "Postęp dnia" notification and the app.
-     */
-    static float widgetFraction(Context c) {
-        return dayFraction(habits(c));
-    }
-
-    /** Average fraction of the counted rows (undecided screen nights don't count). */
-    static float dayFraction(JSONArray rows) {
+    static int keptCount(JSONArray rows) {
         int n = 0;
+        for (int i = 0; i < rows.length(); i++) if (kept(rows.optJSONObject(i))) n++;
+        return n;
+    }
+
+    static float widgetFraction(Context c) {
+        return dayFraction(dayRows(habits(c)));
+    }
+
+    /** Average credit of the day's rows (dayRows), 0..1. */
+    static float dayFraction(JSONArray rows) {
         float sum = 0f;
-        for (int i = 0; i < rows.length(); i++) {
-            JSONObject h = rows.optJSONObject(i);
-            if (h == null || !counts(h)) continue;
-            n++;
-            sum += fraction(h);
-        }
-        return n == 0 ? 0f : sum / n;
+        for (int i = 0; i < rows.length(); i++) sum += credit(rows.optJSONObject(i));
+        return rows.length() == 0 ? 0f : sum / rows.length();
     }
 
     /** 0..1 -> rounded percent 0..100. */
@@ -233,27 +286,19 @@ final class WidgetShared {
         return Math.round(100f * Math.max(0f, Math.min(1f, fraction)));
     }
 
-    static int countedTotal(Context c) {
-        JSONArray h = habits(c);
-        int n = 0;
-        for (int i = 0; i < h.length(); i++) if (counts(h.optJSONObject(i))) n++;
-        return n;
-    }
-
     static boolean isPending(JSONObject h) {
-        if (isAutoScreen(h)) return false;
-        if (isAvoid(h)) return "pending".equals(h.optString("status", "pending")) || h.optString("status").isEmpty();
-        return !isDone(h);
+        // Forbidden habits are clean until a slip is reported: nothing to do about them.
+        return !isAvoid(h) && !isDone(h);
     }
 
     /**
      * A row's share of today, 0..1 - the app's dayScore: the amount of the goal, a forbidden
      * habit clean = 1, a slip still within its limit = 1 too (snapshot slipLimit / slipsBefore),
-     * pending = 0. Every progress % (live notification, widgets, recap) adds these up.
+     * pending = 0. Drives the habit's own ring; the day's % uses credit().
      */
     static float fraction(JSONObject h) {
         if (isAvoid(h)) {
-            String st = h.optString("status");
+            String st = avoidStatus(h);
             if ("clean".equals(st)) return 1f;
             if ("slip".equals(st) && h.has("slipLimit")) {
                 return h.optInt("slipsBefore", 0) + 1 <= h.optInt("slipLimit", 0) ? 1f : 0f;
@@ -261,6 +306,22 @@ final class WidgetShared {
             return 0f;
         }
         return Math.min(1f, amount(h) / (float) target(h));
+    }
+
+    /** What reaching the minimum version is worth - MIN_CREDIT in utils.ts. */
+    static final float MIN_CREDIT = 0.7f;
+
+    /**
+     * A row's share of the day's percent: up to MIN_CREDIT on the way to the minimum version, the
+     * rest from it to the goal. Mirrors creditOf() in utils.ts. Pure.
+     */
+    static float credit(JSONObject h) {
+        int min = h.optInt("minimum", 0);
+        int target = target(h);
+        int amount = amount(h);
+        if (isAvoid(h) || min <= 0 || min >= target || amount <= 0 || amount >= target) return fraction(h);
+        return amount < min ? MIN_CREDIT * amount / min
+            : MIN_CREDIT + (1f - MIN_CREDIT) * (amount - min) / (target - min);
     }
 
     /** Kept for today's count ("2/8"): the row's whole share (see fraction). */
@@ -390,7 +451,7 @@ final class WidgetShared {
         java.util.List<JSONObject> out = new java.util.ArrayList<>();
         for (int i = 0; i < a.length(); i++) {
             JSONObject h = a.optJSONObject(i);
-            if (h != null && isPending(h) && !isDiscreet(h)) out.add(h);
+            if (h != null && isPending(h) && !isDiscreet(h) && !quotaMet(h)) out.add(h);
         }
         java.util.Collections.sort(out, (x, y) -> Double.compare(rankKey(x, now), rankKey(y, now)));
         return out;
@@ -446,18 +507,17 @@ final class WidgetShared {
             String oldDate = o.optString("date", "");
             o.put("date", today());
             JSONArray habits = o.optJSONArray("habits");
-            // Yesterday's unanswered forbidden habits stay open until noon (morning review).
-            JSONArray open = new JSONArray();
+            Calendar cal = Calendar.getInstance();
+            // Monday of this week: "N times a week" keeps its count within the week only.
+            boolean sameWeek = oldDate.compareTo(dateKey(weekdayMon0(cal))) >= 0;
             if (habits != null) {
                 for (int i = 0; i < habits.length(); i++) {
                     JSONObject h = habits.getJSONObject(i);
-                    if (dateKey(1).equals(oldDate) && isAvoid(h) && !isAutoScreen(h) && isPending(h)) {
-                        JSONObject it = new JSONObject().put("id", h.optString("id")).put("name", h.optString("name"));
-                        if (isDiscreet(h)) it.put("discreet", true);
-                        open.put(it);
+                    if (h.has("weekTarget")) {
+                        h.put("weekDone", sameWeek ? h.optInt("weekDone") + (isDone(h) ? 1 : 0) : 0);
                     }
                     // "Nigdy dwa razy": yesterday below the minimum (or a slip) = a rescue day today.
-                    boolean rescue = dateKey(1).equals(oldDate) && missed(h);
+                    boolean rescue = dateKey(1).equals(oldDate) && !isAvoid(h) && !h.has("weekTarget") && missed(h);
                     h.put("rescue", rescue);
                     h.put("boost", rescue || h.optBoolean("focus", false));
                     h.put("done", false);
@@ -466,10 +526,13 @@ final class WidgetShared {
                         h.put("appMin", 0);
                         h.put("appSplit", new JSONObject());
                     }
-                    if (isAvoid(h)) h.put("status", "pending");
+                    if (isAvoid(h)) {
+                        h.put("status", isAutoScreen(h) ? "pending" : "clean");
+                        h.put("answered", false);
+                    }
                 }
             }
-            o.put("yesterday", new JSONObject().put("date", oldDate).put("items", open));
+            o.put("yesterday", new JSONObject().put("date", oldDate)); // the rescue flags' day (Forecast)
             o.put("doneCount", 0);
             o.put("fraction", 0);
             p.edit().putString(STATE_KEY, o.toString()).apply();
@@ -725,16 +788,6 @@ final class WidgetShared {
         });
     }
 
-    /** Evening review "Wszystko czysto": confirms every still-pending avoid habit. */
-    static void confirmAllClean(Context context) {
-        edit(context, null, (h, date) -> {
-            if (!isAvoid(h) || !isPending(h)) return null;
-            h.put("status", "clean");
-            h.put("done", true);
-            return new JSONObject().put("status", "clean");
-        });
-    }
-
     /** Kropi's day into the "kropi" habits (amount = ml, target = Kropi's goal). True if anything changed. */
     static boolean syncWater(Context context, Kropi.Day day) {
         if (day == null) return false;
@@ -862,42 +915,6 @@ final class WidgetShared {
         c.add(Calendar.DAY_OF_YEAR, -daysAgo);
         return String.format(Locale.US, "%04d-%02d-%02d",
             c.get(Calendar.YEAR), c.get(Calendar.MONTH) + 1, c.get(Calendar.DAY_OF_MONTH));
-    }
-
-    /**
-     * Morning review answer for yesterday: queues ops for yesterday's date and
-     * drops the answered items from the snapshot. habitId null = all items.
-     */
-    static synchronized void settleYesterday(Context context, String habitId, String status) {
-        SharedPreferences p = prefs(context);
-        try {
-            JSONObject o = new JSONObject(p.getString(STATE_KEY, "{}"));
-            JSONObject y = o.optJSONObject("yesterday");
-            if (y == null) return;
-            JSONArray items = y.optJSONArray("items");
-            if (items == null) return;
-            JSONArray keep = new JSONArray();
-            for (int i = 0; i < items.length(); i++) {
-                JSONObject it = items.getJSONObject(i);
-                if (habitId == null || habitId.equals(it.optString("id"))) {
-                    queueOp(context, new JSONObject().put("habitId", it.optString("id"))
-                        .put("date", y.optString("date")).put("status", status));
-                } else {
-                    keep.put(it);
-                }
-            }
-            y.put("items", keep);
-            p.edit().putString(STATE_KEY, o.toString()).commit();
-        } catch (Exception ignored) {
-        }
-    }
-
-    /** Yesterday's still-open forbidden habits, if the snapshot has them for the right date. */
-    static JSONArray yesterdayOpen(Context c) {
-        JSONObject y = state(c).optJSONObject("yesterday");
-        if (y == null || !dateKey(1).equals(y.optString("date"))) return new JSONArray();
-        JSONArray items = y.optJSONArray("items");
-        return items != null ? items : new JSONArray();
     }
 
     static JSONObject row(Context context, String habitId) {

@@ -103,7 +103,7 @@ export function MonthCalendar() {
                       ? s >= 1
                         ? L("wpadka (w limicie)", "slip (within limit)")
                         : L("wpadka", "slip")
-                      : L("brak potwierdzenia", "not confirmed")
+                      : L("jeszcze nieoceniony", "not judged yet")
                   : goalOf(h).type === "check"
                     ? s >= 1
                       ? L("zrobione", "done")

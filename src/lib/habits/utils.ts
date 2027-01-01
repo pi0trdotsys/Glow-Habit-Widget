@@ -1,4 +1,5 @@
 import { addDays, differenceInCalendarDays, parseISO, startOfMonth, startOfWeek } from "date-fns";
+import { isPausedKey } from "./pause";
 import type {
   Completion,
   Habit,
@@ -69,6 +70,29 @@ export function goalOf(h: Habit): Required<Omit<HabitGoal, "unit">> & { unit?: s
   const target = Math.max(1, Math.round(g.target || 1));
   const step = Math.max(1, Math.round(g.step || (g.type === "minutes" ? Math.min(10, target) : 1)));
   return { type: g.type, target, step, unit: g.unit };
+}
+
+/** Minimum version of a build habit (0 = none: avoid habits, single checks, target 1). */
+export function minimumOf(h: Habit): number {
+  if (kindOf(h) === "avoid") return 0;
+  const g = goalOf(h);
+  if (g.type === "check" || g.target <= 1) return 0;
+  if (h.minimum != null) return h.minimum > 0 ? Math.min(Math.round(h.minimum), g.target) : 0;
+  return autoMinimum(g.type, g.target, g.step);
+}
+
+/** A quarter of the goal: minutes rounded up to 5, counts up to whole steps. */
+export function autoMinimum(type: "count" | "minutes", target: number, step: number): number {
+  if (target <= 1) return 0;
+  const quarter = target / 4;
+  let m =
+    type === "minutes"
+      ? Math.max(5, Math.ceil(quarter / 5) * 5)
+      : step > 1 && step < target
+        ? Math.max(step, Math.ceil(quarter / step) * step)
+        : Math.max(1, Math.ceil(quarter));
+  if (m >= target) m = type === "minutes" ? Math.max(1, Math.floor(target / 2)) : 0;
+  return m;
 }
 
 /** Avoid habit judged automatically from late-night screen time (see src/lib/sensors.ts). */
@@ -233,17 +257,17 @@ export function createdKey(h: Habit): string {
   return h.createdAt ? todayKey(new Date(h.createdAt)) : "0000-00-00";
 }
 
-/**
- * Until this minute of the next day, an unconfirmed avoid-habit day is still
- * open ("rozlicz wczoraj") - e.g. scrolling in bed happens after midnight and
- * gets confirmed in the morning. Mirrored in WidgetShared (morning review).
- */
-export const AVOID_GRACE_MIN = 12 * 60;
-
 export function isDueOn(habit: Habit, date: Date): boolean {
   // A habit isn't due before the day it was created - otherwise avoid habits
   // would retroactively rack up "slips" and weekly comparisons would be skewed.
   if (habit.createdAt && todayKey(date) < createdKey(habit)) return false;
+  // Holiday / sick days are off the record.
+  if (isPausedKey(todayKey(date))) return false;
+  return scheduledOn(habit, date);
+}
+
+/** The schedule alone: no creation day, no pause (the native snapshot, which checks the pause itself). */
+export function scheduledOn(habit: Habit, date: Date): boolean {
   const s = habit.schedule;
   if (s.type === "daily") return true;
   if (s.type === "weekdays") {
@@ -277,32 +301,27 @@ export function amountOn(
 export type AvoidStatus = "clean" | "slip" | "pending";
 
 /**
- * Avoid habit status for a day. Unconfirmed past days count as slips - except
- * screen-judged habits, which are never pre-decided: they stay "pending"
- * (undecided, not counted) until the night's screen time decides.
+ * Avoid habit status for a day: clean unless a slip was reported - no daily confirming.
+ * Screen-judged habits are the exception: they stay "pending" (undecided, not counted) until
+ * the night's screen time decides. Mirrored by WidgetShared.avoidStatus (Java).
  */
 export function avoidStatus(
   h: Habit,
   idx: EntryIndex | Completion[],
   date: Date,
-  now: Date = new Date(),
+  _now: Date = new Date(),
   cutoffMin?: number,
 ): AvoidStatus {
-  const key = todayKey(date);
-  const e = entryOf(idx, h.id, key);
-  const isToday = key === todayKey(now);
-  let confirmed = !!e;
-  if (e && cutoffMin != null && e.log?.length) confirmed = e.log.some(([m]) => m <= cutoffMin);
-  if (!confirmed) {
-    if (isToday || cutoffMin != null) return "pending";
-    if (isAutoScreen(h)) return "pending";
-    // The creation day is never an automatic slip - there was no fair chance to confirm it.
-    if (key === createdKey(h)) return "pending";
-    // Yesterday can still be settled until noon.
-    if (key === todayKey(addDays(now, -1)) && minuteOfDay(now) < AVOID_GRACE_MIN) return "pending";
-    return "slip";
-  }
+  const e = entryOf(idx, h.id, todayKey(date));
+  const answered =
+    !!e && (cutoffMin == null || !e.log?.length || e.log.some(([m]) => m <= cutoffMin));
+  if (!answered) return isAutoScreen(h) ? "pending" : "clean";
   return e!.slipped ? "slip" : "clean";
+}
+
+/** The day was answered by hand or by the screen time (not just clean by default). */
+export function avoidAnswered(h: Habit, idx: EntryIndex | Completion[], date: Date): boolean {
+  return entryOf(idx, h.id, todayKey(date)) != null;
 }
 
 function periodStart(date: Date, period: LimitPeriod): Date {
@@ -357,6 +376,95 @@ export function dayScore(
   }
   const g = goalOf(h);
   return Math.min(1, amountOn(h, idx, date, cutoffMin) / g.target);
+}
+
+/** What reaching the minimum version is worth in the day's percent. */
+export const MIN_CREDIT = 0.7;
+
+/**
+ * A build habit's share of the day's percent, 0..1. With a minimum version the way there earns
+ * up to MIN_CREDIT and the way from it to the goal the rest, so a "bad day" version counts as
+ * most of the habit. Mirrored by WidgetShared.credit (Java).
+ */
+export function creditOf(amount: number, target: number, minimum: number): number {
+  if (amount >= target) return 1;
+  if (amount <= 0) return 0;
+  if (minimum <= 0 || minimum >= target) return amount / target;
+  return amount < minimum
+    ? (MIN_CREDIT * amount) / minimum
+    : MIN_CREDIT + ((1 - MIN_CREDIT) * (amount - minimum)) / (target - minimum);
+}
+
+export function dayCredit(
+  h: Habit,
+  idx: EntryIndex | Completion[],
+  date: Date,
+  cutoffMin?: number,
+): number {
+  return creditOf(amountOn(h, idx, date, cutoffMin), goalOf(h).target, minimumOf(h));
+}
+
+/**
+ * "N times a week": must it happen on this day? Only when the days left in the week (this one
+ * included) are all needed for the quota; until then, and once it's met, skipping is fine.
+ * Mirrored by WidgetShared.optionalToday (Java).
+ */
+export function weeklyNeeded(target: number, doneBefore: number, daysLeft: number): boolean {
+  const left = target - doneBefore;
+  return left > 0 && left >= daysLeft;
+}
+
+/** Full days of `h` in the week of `date`, before `date`. */
+export function weekDoneBefore(h: Habit, idx: EntryIndex | Completion[], date: Date): number {
+  let n = 0;
+  for (
+    let d = startOfWeek(date, { weekStartsOn: 1 });
+    todayKey(d) < todayKey(date);
+    d = addDays(d, 1)
+  ) {
+    if (isDueOn(h, d) && amountOn(h, idx, d) >= goalOf(h).target) n++;
+  }
+  return n;
+}
+
+/** The week's quota, scaled down when part of the week is a holiday or a sick leave. */
+export function weekQuota(h: Habit, date: Date): number {
+  const target = h.schedule.target ?? 1;
+  const monday = startOfWeek(date, { weekStartsOn: 1 });
+  const paused = [0, 1, 2, 3, 4, 5, 6].filter((i) => isPausedKey(todayKey(addDays(monday, i))));
+  return Math.round((target * (7 - paused.length)) / 7);
+}
+
+/**
+ * Does this habit-day go into the day's percent? Habits to do only: forbidden ones have their
+ * own counter (shieldOf), and an "N times a week" habit joins on the days it's done or can't
+ * be put off any more.
+ */
+export function inDayPercent(
+  h: Habit,
+  idx: EntryIndex | Completion[],
+  date: Date,
+  cutoffMin?: number,
+): boolean {
+  if (kindOf(h) !== "build" || !isDueOn(h, date)) return false;
+  if (h.schedule.type !== "timesPerWeek") return true;
+  if (amountOn(h, idx, date, cutoffMin) >= goalOf(h).target) return true;
+  const daysLeft = 7 - ((date.getDay() + 6) % 7);
+  return weeklyNeeded(weekQuota(h, date), weekDoneBefore(h, idx, date), daysLeft);
+}
+
+/** "🛡️ 3/4 czysto": the day's forbidden habits, and how many stayed clean (or within the limit). */
+export function shieldOf(
+  habits: Habit[],
+  completions: Completion[] | EntryIndex,
+  date: Date = new Date(),
+  now: Date = date,
+): { clean: number; total: number } {
+  const avoid = habits.filter((h) => kindOf(h) === "avoid" && countsOn(h, completions, date, now));
+  return {
+    clean: avoid.filter((h) => dayScore(h, completions, date, now) >= 1).length,
+    total: avoid.length,
+  };
 }
 
 /**
@@ -536,17 +644,10 @@ const DAY_SHORT_PL = ["pon", "wt", "śr", "czw", "pt", "sob", "nd"];
 const DAY_SHORT_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /**
- * Forbidden habits in the weekly score. Doing is harder than not doing, so a
- * clean day weighs half a habit-day; a slip within the allowance is half
- * credit; a slip over it costs (negative) - worse than a forgotten habit; an
- * unanswered day (still open: today, or yesterday until noon) doesn't count
- * either way. Mirrors nothing natively (the report is web-only).
+ * One habit-day in the weekly score: value and weight ("due"). Habits to do use the same credit
+ * as the day's percent. A forbidden habit's day is 1 clean / 0 over the limit - shown in its own
+ * row, never mixed into the week's percent. Exported for tests.
  */
-export const AVOID_WEIGHT = 0.5;
-export const AVOID_WITHIN_CREDIT = 0.5;
-export const AVOID_SLIP_PENALTY = -1;
-
-/** One habit-day in the weekly score: weighted value and weight ("due"). Exported for tests. */
 export function dayWindow(
   h: Habit,
   idx: EntryIndex,
@@ -555,20 +656,13 @@ export function dayWindow(
   cutoffMin?: number,
 ): { score: number; due: number } {
   if (!countsOn(h, idx, d, now, cutoffMin)) return { score: 0, due: 0 };
-  if (kindOf(h) === "avoid") {
-    const st = avoidStatus(h, idx, d, now, cutoffMin);
-    if (st === "pending") return { score: 0, due: 0 };
-    const w = AVOID_WEIGHT;
-    if (st === "clean") return { score: w, due: w };
-    const within = slipsInPeriod(h, idx, d, now) <= limitOf(h).times;
-    return { score: w * (within ? AVOID_WITHIN_CREDIT : AVOID_SLIP_PENALTY), due: w };
-  }
+  if (kindOf(h) === "avoid") return { score: dayScore(h, idx, d, now, cutoffMin), due: 1 };
   if (h.schedule.type === "timesPerWeek") {
     // Weekly quota: every done day earns a point, the quota is spread evenly.
     const target = h.schedule.target ?? 1;
     return { score: dayScore(h, idx, d, now, cutoffMin) >= 1 ? 1 : 0, due: target / 7 };
   }
-  return { score: dayScore(h, idx, d, now, cutoffMin), due: 1 };
+  return { score: dayCredit(h, idx, d, cutoffMin), due: 1 };
 }
 
 /**
@@ -595,13 +689,16 @@ export function weeklyReport(
     dL = 0;
   const perHabit: WeeklyReport["perHabit"] = [];
   const days: WeekDay[] = [];
+  // Only forbidden habits tracked: then they are the score.
+  const builds = habits.filter((h) => kindOf(h) === "build");
+  const scored = builds.length ? builds : habits;
 
   for (let i = 0; i < 7; i++) {
     let dsT = 0,
       ddT = 0,
       dsL = 0,
       ddL = 0;
-    for (const h of habits) {
+    for (const h of scored) {
       const cut = i === todayIdx ? cutoff : undefined;
       if (i <= todayIdx) {
         const t = dayWindow(h, idx, addDays(startThis, i), now, cut);
@@ -658,8 +755,12 @@ export function weeklyReport(
     if (kindOf(h) !== "avoid") continue;
     for (let i = 0; i <= todayIdx; i++) {
       const cut = i === todayIdx ? cutoff : undefined;
-      if (dayWindow(h, idx, addDays(startThis, i), now, cut).score < 0) slipsT++;
-      if (dayWindow(h, idx, addDays(startLast, i), lastWeekNow, cut).score < 0) slipsL++;
+      const over = (d: Date, at: Date) => {
+        const w = dayWindow(h, idx, d, at, cut);
+        return w.due > 0 && w.score < 1;
+      };
+      if (over(addDays(startThis, i), now)) slipsT++;
+      if (over(addDays(startLast, i), lastWeekNow)) slipsL++;
     }
   }
   const until = `${L("do", "until")} ${formatMinute(cutoff)}`;
@@ -839,26 +940,10 @@ export function planDay(
   const out: PlanItem[] = [];
   for (const h of habits) {
     if (!isDueOn(h, now)) continue;
-    const avoid = kindOf(h) === "avoid";
-    if (
-      h.schedule.type === "timesPerWeek" &&
-      thisWeekCount(h, completions) >= (h.schedule.target ?? 1)
-    )
+    // Forbidden habits are clean until a slip is reported: nothing to do about them.
+    if (kindOf(h) === "avoid") continue;
+    if (h.schedule.type === "timesPerWeek" && weekDoneBefore(h, idx, now) >= weekQuota(h, now))
       continue;
-    if (avoid) {
-      if (isAutoScreen(h) || avoidStatus(h, idx, now, now) !== "pending") continue;
-      const at = habitWindow(h, completions).start;
-      out.push({
-        habit: h,
-        at,
-        amount: 0,
-        left: 0,
-        avoid,
-        overdue: at <= nowMin,
-        key: boostKey(rankKey(at, nowMin, true), !!boost?.has(h.id)),
-      });
-      continue;
-    }
     const g = goalOf(h);
     const amount = amountOn(h, idx, now);
     if (amount >= g.target) continue;
@@ -874,7 +959,7 @@ export function planDay(
       at,
       amount,
       left: g.target - amount,
-      avoid,
+      avoid: false,
       overdue: at <= nowMin,
       key: boostKey(rankKey(at, nowMin, false, units > 1), !!boost?.has(h.id)),
     });
@@ -898,9 +983,10 @@ export function todayProgress(
 }
 
 /**
- * A day's progress as it stood at minute `cutoffMin` of that day (none = as it is now): every
- * counted habit, partial amounts count, a slip within the limit counts as kept. The one rule
- * for the app's header, the live notification and the widgets (WidgetShared.fraction mirrors it).
+ * A day's progress as it stood at minute `cutoffMin` of that day (none = as it is now): the
+ * habits to do that count that day (inDayPercent), each by its credit (dayCredit). The one rule
+ * for the header, the live notification, the widgets and the history (WidgetShared.dayRows and
+ * credit mirror it). With nothing but forbidden habits, those are the score.
  */
 export function progressAt(
   habits: Habit[],
@@ -910,13 +996,17 @@ export function progressAt(
   cutoffMin?: number,
 ): TodayProgress {
   const idx = completions instanceof Map ? completions : indexEntries(completions);
+  const builds = habits.some((h) => kindOf(h) === "build");
   let done = 0;
   let total = 0;
   let sum = 0;
   for (const h of habits) {
-    if (!countsOn(h, idx, date, now, cutoffMin)) continue;
+    const counts = builds
+      ? inDayPercent(h, idx, date, cutoffMin)
+      : countsOn(h, idx, date, now, cutoffMin);
+    if (!counts) continue;
     total++;
-    const s = dayScore(h, idx, date, now, cutoffMin);
+    const s = builds ? dayCredit(h, idx, date, cutoffMin) : dayScore(h, idx, date, now, cutoffMin);
     sum += s;
     if (s >= 1) done++;
   }

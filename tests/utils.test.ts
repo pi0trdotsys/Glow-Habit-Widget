@@ -188,6 +188,8 @@ describe("streaks, rates and progress (relative to today)", () => {
       [entry(h, today, { amount: 1 }), entry(water, today, { amount: 2 })],
       today,
     );
-    expect(p).toEqual({ done: 1, total: 2, fraction: 0.75 });
+    // water 2/4, minimum 1: 0.7 + 0.3 * 1/3 = 0.8 -> (1 + 0.8) / 2
+    expect(p).toMatchObject({ done: 1, total: 2 });
+    expect(p.fraction).toBeCloseTo(0.9);
   });
 });

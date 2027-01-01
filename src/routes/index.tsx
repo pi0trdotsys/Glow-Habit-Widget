@@ -3,7 +3,7 @@ import { addDays, format } from "date-fns";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { L, dateLocale, pick } from "@/lib/i18n";
 import { AnimatePresence, m } from "framer-motion";
-import { Plus, ChevronDown, ChevronRight, EyeOff, Sunrise } from "lucide-react";
+import { Plus, ChevronDown, ChevronRight, EyeOff } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { HabitTile, praiseToast } from "@/components/HabitTile";
 import { HabitIcon } from "@/components/HabitIcon";
@@ -12,7 +12,6 @@ import { DeltaPill } from "@/components/WeekCompare";
 import { useHabits } from "@/lib/habits/store";
 import { AVOID_COLOR, HABIT_COLOR_VAR } from "@/lib/habits/colors";
 import {
-  avoidStatus,
   currentStreak,
   daysLabel,
   formatMinute,
@@ -22,12 +21,12 @@ import {
   kindOf,
   minuteOfDay,
   planDay,
+  shieldOf,
   todayKey,
   todayProgress,
   yesterdayAt,
   unitLabel,
   weeklyReport,
-  AVOID_GRACE_MIN,
   type PlanItem,
 } from "@/lib/habits/utils";
 import { szpilaNow } from "@/lib/habits/szpila";
@@ -38,6 +37,8 @@ import { boostSet } from "@/lib/habits/chain";
 import { isKropi, kropiAdd } from "@/lib/kropi";
 import { syncKropiNow } from "@/lib/sensors";
 import { focusHabit } from "@/lib/habits/focus";
+import { PausedCard } from "@/components/PauseCard";
+import { pauseOn } from "@/lib/habits/pause";
 import { FreeWindowHint } from "@/components/FreeWindowHint";
 import { RecapHomeCard } from "@/components/RecapHomeCard";
 import { useCalendarPlan } from "@/lib/calendar-device";
@@ -97,6 +98,7 @@ function TodayPage() {
   // they have their own section below the fold.
   const avoid = due.filter((h) => kindOf(h) === "avoid" && !isDiscreet(h));
   const hidden = due.filter(isDiscreet);
+  const pauses = useHabits((s) => s.pauses);
   const shown = useMemo(() => habits.filter((h) => !isDiscreet(h)), [habits]);
   const progress = todayProgress(habits, completions, today);
   // "wczoraj o tej porze": the same rule, yesterday at this very minute
@@ -108,7 +110,13 @@ function TodayPage() {
   const cal = useCalendarPlan(planDay(shown, completions, today, boost), today);
   const plan = cal.plan;
   const report = weeklyReport(habits, completions, today);
-  const topStreak = habits.reduce((acc, h) => Math.max(acc, currentStreak(h, completions)), 0);
+  const shield = shieldOf(habits, completions, today);
+  const pause = pauseOn(todayKey(today), pauses);
+  // A day with nothing that has to be done (e.g. the week's quota is met) is a full one.
+  const free = progress.total === 0 && build.length > 0;
+  const pct = free ? 100 : Math.round(progress.fraction * 100);
+  // Habits to do only: a forbidden one is clean by default and would always have the longest run.
+  const topStreak = build.reduce((acc, h) => Math.max(acc, currentStreak(h, completions)), 0);
   const say = useMemo(
     () => szpilaNow(shown, completions, plan, level, userName, seed, focusH?.id, learnedArms),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -127,29 +135,12 @@ function TodayPage() {
     wasDone.current = allDone;
   }, [allDone]);
 
-  // Morning review: yesterday's unconfirmed forbidden habits can be settled until noon.
-  const yesterday = addDays(today, -1);
-  const openYesterday =
-    minuteOfDay(today) < AVOID_GRACE_MIN
-      ? habits.filter(
-          (h) =>
-            kindOf(h) === "avoid" &&
-            h.source !== "screen" &&
-            isDueOn(h, yesterday) &&
-            avoidStatus(h, completions, yesterday, today) === "pending",
-        )
-      : [];
-  const settleYesterday = openYesterday.filter((h) => !isDiscreet(h));
-  const hiddenYesterday = openYesterday.filter(isDiscreet);
-
   return (
     <AppShell>
       {/* The first screen: at least a viewport tall, so the discreet section starts below it. */}
       <div
         style={
-          hidden.length + hiddenYesterday.length > 0
-            ? { minHeight: "calc(100dvh - env(safe-area-inset-top))" }
-            : undefined
+          hidden.length > 0 ? { minHeight: "calc(100dvh - env(safe-area-inset-top))" } : undefined
         }
       >
         <header className="flex items-center justify-between gap-4 px-5 pt-10 pb-4">
@@ -161,49 +152,46 @@ function TodayPage() {
               {greetingFor(today)}
               {userName ? `, ${userName}` : ""}
             </h1>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {progress.done}/{progress.total} {L("zrobione", "done")} ·{" "}
-              {Math.round(progress.fraction * 100)}%
-              {topStreak > 0 && ` · 🔥 ${L("seria", "streak")} ${daysLabel(topStreak)}`}
-            </p>
-            {yesterdayPct != null && (
-              <p className="mt-0.5 text-xs text-muted-foreground" data-yesterday-at>
-                {L("wczoraj o tej porze", "yesterday at this time")} {yesterdayPct}%
-                {(() => {
-                  const d = Math.round(progress.fraction * 100) - yesterdayPct;
-                  return d === 0 ? "" : d > 0 ? ` · ▲ ${d}` : ` · ▼ ${-d}`;
-                })()}
-              </p>
+            {!pause && (
+              <>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {free
+                    ? L("na dziś nic obowiązkowego", "nothing that has to be done today")
+                    : `${progress.done}/${progress.total} ${L("zrobione", "done")} · ${pct}%`}
+                  {topStreak > 0 && ` · 🔥 ${L("seria", "streak")} ${daysLabel(topStreak)}`}
+                </p>
+                {shield.total > 0 && (
+                  <p className="mt-0.5 text-xs text-muted-foreground" data-shield>
+                    🛡️ {shield.clean}/{shield.total} {L("czysto", "clean")}
+                  </p>
+                )}
+                {yesterdayPct != null && !free && (
+                  <p className="mt-0.5 text-xs text-muted-foreground" data-yesterday-at>
+                    {L("wczoraj o tej porze", "yesterday at this time")} {yesterdayPct}%
+                    {(() => {
+                      const d = pct - yesterdayPct;
+                      return d === 0 ? "" : d > 0 ? ` · ▲ ${d}` : ` · ▼ ${-d}`;
+                    })()}
+                  </p>
+                )}
+              </>
             )}
           </div>
-          <ProgressRing fraction={progress.fraction} />
+          {!pause && <ProgressRing fraction={pct / 100} />}
         </header>
 
         <div className="space-y-3 px-5">
-          <StatusCarousel
-            say={say}
-            onReroll={() => setSeed((s) => s + 1)}
-            now={today}
-            doneCount={progress.done}
-            allDone={allDone}
-            force={forceGuard}
-          />
-          <RecapHomeCard />
-          {settleYesterday.length > 0 && (
-            <section
-              className="rounded-2xl p-3"
-              style={{ background: `color-mix(in oklab, ${AVOID_COLOR} 8%, var(--card))` }}
-            >
-              <div
-                className="mb-2 flex items-center gap-1.5 text-xs font-semibold"
-                style={{ color: AVOID_COLOR }}
-              >
-                <Sunrise size={14} /> {L("Rozlicz wczoraj · do", "Settle yesterday · until")}{" "}
-                {formatMinute(AVOID_GRACE_MIN)}
-              </div>
-              <AvoidChips habits={settleYesterday} day={yesterday} />
-            </section>
+          {!pause && (
+            <StatusCarousel
+              say={say}
+              onReroll={() => setSeed((s) => s + 1)}
+              now={today}
+              doneCount={progress.done}
+              allDone={allDone}
+              force={forceGuard}
+            />
           )}
+          <RecapHomeCard />
           {due.length > 0 && <NowCard plan={plan} />}
           {due.length > 0 && cal.match && <FreeWindowHint match={cal.match} now={today} />}
           {due.length > 0 && (
@@ -211,7 +199,9 @@ function TodayPage() {
           )}
         </div>
 
-        {due.length === 0 ? (
+        {pause ? (
+          <PausedCard pause={pause} />
+        ) : due.length === 0 ? (
           <EmptyState />
         ) : (
           <>
@@ -228,7 +218,7 @@ function TodayPage() {
                   className="mb-3 text-xs font-semibold uppercase tracking-[0.16em]"
                   style={{ color: AVOID_COLOR }}
                 >
-                  {L("Zakazane · dotknij, by potwierdzić", "Forbidden · tap to confirm")}
+                  {L("Zakazane · dotknij, gdy była wpadka", "Forbidden · tap if you slipped")}
                 </h2>
                 <AvoidChips habits={avoid} />
               </section>
@@ -237,20 +227,12 @@ function TodayPage() {
         )}
       </div>
 
-      {hidden.length + hiddenYesterday.length > 0 && (
+      {hidden.length > 0 && (
         <section className="mt-8 px-5" data-discreet-section>
           <h2 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-muted-foreground">
             <EyeOff size={13} /> {L("Dyskretne · tylko tutaj", "Discreet · only here")}
           </h2>
-          {hiddenYesterday.length > 0 && (
-            <div className="mb-3">
-              <div className="mb-2 text-xs text-muted-foreground">
-                {L("Wczoraj · do", "Yesterday · until")} {formatMinute(AVOID_GRACE_MIN)}
-              </div>
-              <AvoidChips habits={hiddenYesterday} day={yesterday} />
-            </div>
-          )}
-          {hidden.length > 0 && <AvoidChips habits={hidden} />}
+          <AvoidChips habits={hidden} />
         </section>
       )}
 

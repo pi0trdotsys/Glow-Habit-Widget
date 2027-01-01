@@ -11,6 +11,7 @@ import {
   indexEntries,
   isAutoScreen,
   kindOf,
+  progressAt,
   avoidStatus,
   todayKey,
   weeklyReport,
@@ -184,14 +185,8 @@ export function dayFraction(
   date: Date,
   now: Date = new Date(),
 ): number | null {
-  let n = 0;
-  let sum = 0;
-  for (const h of habits) {
-    if (!countsOn(h, idx, date, now)) continue;
-    n++;
-    sum += dayScore(h, idx, date, now);
-  }
-  return n ? sum / n : null;
+  const p = progressAt(habits, idx, date, now);
+  return p.total ? p.fraction : null;
 }
 
 function firstDay(habits: Habit[], now: Date): Date {

@@ -277,8 +277,8 @@ final class Forecast {
     /** Today is already safe: the minimum reached, or the avoid habit answered. */
     static boolean settled(JSONObject row) {
         if (WidgetShared.isAvoid(row)) {
-            String st = row.optString("status", "");
-            return !st.isEmpty() && !"pending".equals(st);
+            // clean by default says nothing yet: only an answer (or a slip) settles the day
+            return row.optBoolean("answered") || "slip".equals(row.optString("status"));
         }
         return !WidgetShared.missed(row);
     }

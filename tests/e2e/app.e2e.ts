@@ -134,7 +134,11 @@ await check("screen-judged 'Scrollowanie w łóżku' is neither ticked nor misse
   const counter = await page.eval<string>(
     `document.body.innerText.match(/\\d+\\/\\d+ zrobione/)?.[0] ?? ""`,
   );
-  assert(counter.endsWith("/3 zrobione"), `undecided night must not count: ${counter}`);
+  assert(counter.endsWith("/2 zrobione"), `only the habits to do count: ${counter}`);
+  const shield = await page.eval<string>(
+    `document.querySelector("[data-shield]")?.textContent ?? ""`,
+  );
+  assert(shield.includes("1/1"), `clean by default, without the undecided night: ${shield}`);
 });
 
 await check("forbidden chip opens a bottom sheet; 'Czysto' ticks it", async () => {
@@ -146,6 +150,16 @@ await check("forbidden chip opens a bottom sheet; 'Czysto' ticks it", async () =
   await page.waitFor(
     `(${byText("button:not([data-focus-pick])", "Fast food")}).textContent.includes("✓")`,
   );
+});
+
+await check("a slip from yesterday can be reported today", async () => {
+  await page.eval(`(${byText("button:not([data-focus-pick])", "Fast food")}).click()`);
+  await page.waitFor(`!!document.querySelector("[data-avoid-yesterday]")`);
+  await page.eval(`document.querySelector("[data-avoid-yesterday]").click()`);
+  await page.waitFor(
+    `document.querySelector("[data-avoid-yesterday]").textContent.includes("Wróć")`,
+  );
+  assert(await page.eval<boolean>("window.__loopBack()"), "back not consumed");
 });
 
 /** Drag the first live toast horizontally by dx px with the mouse (fires pointer events). */
@@ -473,7 +487,10 @@ await check(
   "Settings: four tabs (Szpila, Strażnik, Powiadomienia, Dane), remembered in the URL",
   async () => {
     await page.eval(`(${byText("a", "Ustawienia")}).click()`);
-    await page.waitFor(`location.pathname === "/settings"`);
+    // the URL changes before the lazy route is drawn
+    await page.waitFor(
+      `location.pathname === "/settings" && !!document.querySelector("[role=tablist] [data-tab]")`,
+    );
     const tabs = await page.eval<string[]>(
       `[...document.querySelectorAll("[role=tablist] [data-tab]")].map((b) => b.innerText.trim())`,
     );
@@ -498,7 +515,19 @@ await check(
     );
     await page.eval(`document.querySelector('[data-tab="notifications"]').click()`);
     await page.waitFor(
-      `location.search.includes("tab=notifications") && document.body.innerText.includes("Wieczorne rozliczenie")`,
+      `location.search.includes("tab=notifications") && document.body.innerText.includes("Poranny raport")`,
+    );
+    assert(
+      await page.eval<boolean>(`!!document.querySelector("[data-push-limit]")`),
+      "no notification limit",
+    );
+    // a holiday: the home screen rests, and ends with one tap
+    await page.eval(`document.querySelector('[data-pause-start="3"]').click()`);
+    await page.eval(`(${byText("a", "Dziś")}).click()`);
+    await page.waitFor(`!!document.querySelector("[data-paused]")`);
+    await page.eval(`(${byText("button", "Zakończ przerwę")}).click()`);
+    await page.waitFor(
+      `!document.querySelector("[data-paused]") && document.body.innerText.includes("Picie wody")`,
     );
     await page.goto("/settings?tab=guard");
     await page.waitFor(`!!document.querySelector('[data-tab-panel="guard"]')`, 6000);

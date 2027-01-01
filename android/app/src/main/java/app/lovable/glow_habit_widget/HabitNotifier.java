@@ -54,14 +54,17 @@ final class HabitNotifier {
      */
     static final String CH_PROGRESS_LIVE = "loop_progress_live";
     static final String CH_SZPILA = "loop_szpila";
-    static final String CH_REVIEW = "loop_review";
+    /** One channel per kind, so each can be muted in the phone's settings on its own. */
+    static final String CH_MORNING = "loop_morning";
+    static final String CH_RECAP = "loop_recap";
+    static final String CH_STEPS = "loop_steps";
+    /** Until 2.25: the reviews, reports, recaps and steps in one channel. */
+    private static final String CH_OLD_REVIEW = "loop_review";
     static final String CH_UPDATE = "loop_update";
     static final int ID_PROGRESS = 7001;
     static final int ID_TAUNT = 7100;
-    static final int ID_REVIEW = 7200;
     static final int ID_ROAST = 7300;
     static final int ID_PRAISE = 7400;
-    static final int ID_MORNING = 7250;
     static final int ID_BILL = 7260;
     static final int ID_SUMMARY = 7270;
     static final int ID_UPDATE = 7500;
@@ -70,11 +73,8 @@ final class HabitNotifier {
 
     static final String ACTION_TICK = "app.lovable.glow_habit_widget.NOTIFIER_TICK";
     static final String ACTION_DO_NEXT = "app.lovable.glow_habit_widget.DO_NEXT";
-    static final String ACTION_SLIP = "app.lovable.glow_habit_widget.SLIP";
-    static final String ACTION_ALL_CLEAN = "app.lovable.glow_habit_widget.ALL_CLEAN";
+    static final String ACTION_MUTE_TODAY = "app.lovable.glow_habit_widget.MUTE_TODAY";
     static final String ACTION_SNOOZE = "app.lovable.glow_habit_widget.SNOOZE";
-    static final String ACTION_Y_CLEAN = "app.lovable.glow_habit_widget.YESTERDAY_CLEAN";
-    static final String ACTION_Y_SLIP = "app.lovable.glow_habit_widget.YESTERDAY_SLIP";
     static final String ACTION_PLAN_B = "app.lovable.glow_habit_widget.PLAN_B";
     static final String ACTION_STEPS_SET = "app.lovable.glow_habit_widget.STEPS_SET";
     static final String REPLY_STEPS = "steps";
@@ -84,11 +84,14 @@ final class HabitNotifier {
     private static final String KEY_LAST_TAUNT = "last_taunt";
     private static final String KEY_JABS = "jabs_today"; // "yyyy-mm-dd:n"
     private static final String KEY_SNOOZE = "snooze_until";
-    private static final String KEY_LAST_REVIEW = "last_review";
+    /** "Dziś odpuść": the day without notifications. */
+    private static final String KEY_MUTED = "muted_day";
+    /** Notifications sent today: "yyyy-mm-dd:n" (PushBudget). */
+    private static final String KEY_PUSHES = "pushes_today";
+    private static final String KEY_LAST_CHEER = "last_cheer";
     private static final String KEY_LAST_ROAST = "last_roast";
     private static final String KEY_LATE_JAB = "late_jab";
     private static final String KEY_LATE_EVAL = "late_eval";
-    private static final String KEY_LAST_MORNING = "last_morning";
     private static final String KEY_LAST_BILL = "last_bill";
     private static final String KEY_LAST_SUMMARY = "last_summary";
     /** The day the coach was asked for the morning forecast. */
@@ -122,7 +125,7 @@ final class HabitNotifier {
         try {
             ensureChannels(c);
             updateProgress(c);
-            maybeDaySummary(c); // finishing the last habit after 18:00 sends the recap right away
+            if (!quietDay(c)) maybeDaySummary(c); // finishing the last habit after 18:00 sends the recap right away
         } catch (Exception ignored) {
             // never let a notification problem break widget updates
         }
@@ -148,14 +151,15 @@ final class HabitNotifier {
             WidgetShared.syncWater(c, Kropi.today(c));
             WidgetShared.syncApps(c);
             checkLateScreen(c);
-            maybeTaunt(c);
-            maybeReview(c);
-            maybeDaySummary(c);
-            maybeMorningReview(c);
-            maybeNightBill(c);
-            maybeMorningForecast(c);
-            maybeStepsNudge(c);
-            maybeRoast(c);
+            if (!quietDay(c)) {
+                // What's planned for the day first, then what may use the places left.
+                maybeNightBill(c);
+                maybeMorningForecast(c);
+                maybeRoast(c);
+                maybeDaySummary(c);
+                maybeStepsNudge(c);
+                maybeTaunt(c);
+            }
         } catch (Exception ignored) {
         }
         try {
@@ -177,6 +181,38 @@ final class HabitNotifier {
 
     private static SharedPreferences own(Context c) {
         return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    /** Nothing is sent today: "Dziś odpuść", or a holiday / sick leave. */
+    private static boolean quietDay(Context c) {
+        return WidgetShared.today().equals(own(c).getString(KEY_MUTED, "")) || WidgetShared.paused(c);
+    }
+
+    static void muteToday(Context c) {
+        own(c).edit().putString(KEY_MUTED, WidgetShared.today()).apply();
+    }
+
+    private static int pushesToday(Context c) {
+        String[] v = own(c).getString(KEY_PUSHES, "").split(":");
+        return v.length == 2 && WidgetShared.today().equals(v[0]) ? Integer.parseInt(v[1]) : 0;
+    }
+
+    /** Counts one sent notification toward the day's limit. */
+    private static void spend(Context c) {
+        own(c).edit().putString(KEY_PUSHES, WidgetShared.today() + ":" + (pushesToday(c) + 1)).apply();
+    }
+
+    /** Room for another notification today; `recap` = this is one of the reserved recaps. */
+    private static boolean mayPush(Context c, JSONObject s, boolean recap) {
+        String today = WidgetShared.today();
+        SharedPreferences p = own(c);
+        int reserved = 0;
+        if (!recap) {
+            if (s.optBoolean("daySummary", true) && !today.equals(p.getString(KEY_LAST_SUMMARY, ""))) reserved++;
+            if (s.optBoolean("taunts", true) && Calendar.getInstance().get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
+                && !today.equals(p.getString(KEY_LAST_ROAST, ""))) reserved++;
+        }
+        return PushBudget.allow(s.optInt("pushLimit", PushBudget.DEFAULT_LIMIT), pushesToday(c), reserved);
     }
 
     /** Wake-up minute (quiet hours end). */
@@ -242,16 +278,28 @@ final class HabitNotifier {
         szpila.setDescription(WidgetShared.tr(c, "Złośliwe przytyki, gdy zadania leżą odłogiem",
             "Snarky jabs when your habits are left undone"));
         WidgetShared.upsertChannel(nm, szpila);
-        NotificationChannel review = new NotificationChannel(CH_REVIEW,
-            WidgetShared.tr(c, "Rozliczenie dnia", "Daily review"), NotificationManager.IMPORTANCE_DEFAULT);
-        review.setDescription(WidgetShared.tr(c, "Wieczorne potwierdzenie zakazanych zadań",
-            "Evening check-in for forbidden habits"));
-        WidgetShared.upsertChannel(nm, review);
+        channel(c, nm, CH_MORNING, WidgetShared.tr(c, "Poranny raport", "Morning report"),
+            WidgetShared.tr(c, "Rachunek za noc i prognoza na dziś", "The night bill and today's forecast"));
+        channel(c, nm, CH_RECAP, WidgetShared.tr(c, "Podsumowania", "Recaps"),
+            WidgetShared.tr(c, "Podsumowanie dnia i tygodnia", "The day and week recaps"));
+        channel(c, nm, CH_STEPS, WidgetShared.tr(c, "Kroki", "Steps"),
+            WidgetShared.tr(c, "Pytanie o kroki, gdy opaska albo pierścień nic nie przysłały",
+                "Asks for your steps when the band or ring sent nothing"));
+        nm.deleteNotificationChannel(CH_OLD_REVIEW);
         NotificationChannel update = new NotificationChannel(CH_UPDATE,
             WidgetShared.tr(c, "Aktualizacje", "Updates"), NotificationManager.IMPORTANCE_DEFAULT);
         update.setDescription(WidgetShared.tr(c, "Nowa wersja Szpili do zainstalowania",
             "A new Szpila version to install"));
         WidgetShared.upsertChannel(nm, update);
+    }
+
+    /** A channel split off the old shared one: it starts as loud (or as muted) as that one was set. */
+    private static void channel(Context c, NotificationManager nm, String id, String name, String about) {
+        NotificationChannel old = nm.getNotificationChannel(id) == null ? nm.getNotificationChannel(CH_OLD_REVIEW) : null;
+        NotificationChannel ch = new NotificationChannel(id, name,
+            old != null ? old.getImportance() : NotificationManager.IMPORTANCE_DEFAULT);
+        ch.setDescription(about);
+        WidgetShared.upsertChannel(nm, ch);
     }
 
     private static String plural(int n, boolean en) {
@@ -364,20 +412,12 @@ final class HabitNotifier {
             return;
         }
         WidgetShared.normalizeIfStale(c);
-        // Every habit counts, like in the app (the % must match); discreet ones are never named -
-        // the plan below skips them, they're only part of the count and an unnamed bar segment.
-        rows = WidgetShared.habits(c);
-        int total = 0;
-        int done = 0;
-        float sum = 0;
-        for (int i = 0; i < rows.length(); i++) {
-            JSONObject h = rows.optJSONObject(i);
-            if (!WidgetShared.counts(h)) continue; // undecided night: neither done nor missed
-            total++;
-            if (WidgetShared.kept(h)) done++;
-            sum += WidgetShared.fraction(h);
-        }
-        int pct = total == 0 ? 0 : Math.round(100f * sum / total);
+        // The same rows and credits as in the app (habits to do), so the % always matches.
+        rows = WidgetShared.dayRows(WidgetShared.habits(c));
+        int total = rows.length();
+        int done = WidgetShared.keptCount(rows);
+        // only weekly habits that can wait are left: nothing had to be done today
+        int pct = total == 0 ? 100 : WidgetShared.percentOf(WidgetShared.dayFraction(rows));
         int yesterday = WidgetShared.yesterdayPct(c);
         List<JSONObject> plan = WidgetShared.plan(c);
         boolean en = WidgetShared.en(c);
@@ -498,7 +538,8 @@ final class HabitNotifier {
     }
 
     private static int[] slots(JSONObject s) {
-        return tauntSlots(s.optInt("tauntsPerDay", 5), wake(s), bedtime(s));
+        int n = Math.max(s.optInt("tauntsPerDay", 5), s.optInt("pushLimit", PushBudget.DEFAULT_LIMIT));
+        return tauntSlots(n, wake(s), bedtime(s));
     }
 
     private static int jabsToday(Context c) {
@@ -665,16 +706,22 @@ final class HabitNotifier {
         if (System.currentTimeMillis() < p.getLong(KEY_SNOOZE, 0)) return; // "Odwal się (1 h)"
 
         JSONObject state = WidgetShared.state(c);
-        List<JSONObject> plan = WidgetShared.plan(c);
+        // Only about what's really behind: on track means silence, now and then a good word.
+        List<JSONObject> plan = new ArrayList<>();
+        for (JSONObject h : WidgetShared.plan(c)) {
+            if (!WidgetShared.optionalToday(h) && PushBudget.behind(h, now)) plan.add(h);
+        }
+        if (!mayPush(c, s, false)) return;
+        if (plan.isEmpty()) {
+            maybeCheer(c, rows);
+            return;
+        }
+        if (jabsResting(c)) return;
         int jabs = jabsToday(c);
         String text;
         JSONObject target = null;
         JabLearn.Pick jab = null; // learned jabs get logged ("Co na ciebie działa")
-        if (plan.isEmpty()) {
-            // Only gloat (grudgingly) once, at the last slot of the day.
-            if (slot != slots[slots.length - 1]) return;
-            text = WidgetShared.pick(state.optJSONArray("allDone"));
-        } else if (now >= bedtime(s) - 150 && plan.size() >= 2 && RNG.nextBoolean()) {
+        if (now >= bedtime(s) - 150 && plan.size() >= 2 && RNG.nextBoolean()) {
             text = WidgetShared.pick(state.optJSONArray("evening"))
                 .replace("{pending}", plan.size() + " " + plural(plan.size(), WidgetShared.en(c)));
             target = plan.get(0);
@@ -689,6 +736,7 @@ final class HabitNotifier {
         text = withWindowHint(c, s, text, target, now);
         p.edit().putString(KEY_JABS, WidgetShared.today() + ":" + (jabs + 1)).apply();
         postJab(c, text, target, jabs >= 3);
+        spend(c);
         if (jab != null) JabLearn.record(c, jab, target);
     }
 
@@ -713,6 +761,41 @@ final class HabitNotifier {
         }
     }
 
+    /** The last jabs changed nothing: a day or a few without them. */
+    private static boolean jabsResting(Context c) {
+        JSONArray log = JabLearn.log(c);
+        int ignored = PushBudget.ignored(log);
+        if (ignored == 0) return false;
+        String last = log.optJSONObject(log.length() - 1).optString("date");
+        for (int d = 0; d <= PushBudget.daysOff(ignored); d++) {
+            if (WidgetShared.dateKey(d).equals(last)) return PushBudget.resting(ignored, d);
+        }
+        return false;
+    }
+
+    /** Everything on schedule: a silent good word instead of a jab, at most every third day. */
+    private static void maybeCheer(Context c, JSONArray rows) {
+        SharedPreferences p = own(c);
+        JSONArray day = WidgetShared.dayRows(rows);
+        int done = WidgetShared.keptCount(day);
+        if (done == 0 || done == day.length()) return;
+        for (int d = 0; d < 3; d++) if (WidgetShared.dateKey(d).equals(p.getString(KEY_LAST_CHEER, ""))) return;
+        boolean en = WidgetShared.en(c);
+        String text = en ? "Right on schedule: " + done + "/" + day.length() + " done. Nothing to pick on."
+            : "Idzie zgodnie z planem: " + done + "/" + day.length() + " zrobione. Nie mam się czego czepiać.";
+        p.edit().putString(KEY_LAST_CHEER, WidgetShared.today()).apply();
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_SZPILA)
+            .setSmallIcon(R.drawable.ic_stat_szpila)
+            .setColor(WidgetShared.AVOID)
+            .setContentTitle(EMOJI_IMPRESSED + " Szpila")
+            .setContentText(text)
+            .setSilent(true)
+            .setAutoCancel(true);
+        PendingIntent open = WidgetShared.openAppIntent(c, 7100);
+        if (open != null) b.setContentIntent(open);
+        if (post(c, ID_PRAISE, b)) spend(c);
+    }
+
     /** A jab with buttons. `target` null = no task buttons (just the snooze). */
     static void postJab(Context c, String text, JSONObject target, boolean angry) {
         NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_SZPILA)
@@ -729,65 +812,15 @@ final class HabitNotifier {
         if (target != null) {
             String id = target.optString("id");
             b.addAction(0, actionLabel(target, en), action(c, ACTION_DO_NEXT, id, ID_TAUNT, 7101));
-            if (WidgetShared.isAvoid(target)) {
-                b.addAction(0, en ? "I slipped" : "Była wpadka", action(c, ACTION_SLIP, id, ID_TAUNT, 7102));
-            }
         }
         b.addAction(0, en ? "Back off (1 h)" : "Odwal się (1 h)", action(c, ACTION_SNOOZE, null, ID_TAUNT, 7103));
+        b.addAction(0, en ? "Skip today" : "Dziś odpuść", action(c, ACTION_MUTE_TODAY, null, ID_TAUNT, 7104));
         post(c, ID_TAUNT, b);
     }
 
     // ------------------------------------------------------------------
     // Evening review + Sunday roast
     // ------------------------------------------------------------------
-
-    static void maybeReview(Context c) {
-        JSONObject s = settings(c);
-        if (!s.optBoolean("review", true) || !canNotify(c)) return;
-        int at = s.optInt("reviewAt", 21 * 60 + 30);
-        int now = WidgetShared.nowMinute();
-        if (now < at || now - at > 2 * SLOT_GRACE) return;
-        SharedPreferences p = own(c);
-        if (WidgetShared.today().equals(p.getString(KEY_LAST_REVIEW, ""))) return;
-
-        JSONArray rows = WidgetShared.habits(c);
-        List<JSONObject> pending = new ArrayList<>();
-        int hidden = 0; // discreet ones: counted, never named
-        for (int i = 0; i < rows.length(); i++) {
-            JSONObject h = rows.optJSONObject(i);
-            // Night habits (e.g. scrolling in bed, due 22:30) happen after the review - they
-            // get settled in the morning review instead.
-            if (!WidgetShared.isAvoid(h) || !WidgetShared.isPending(h) || h.optInt("start", 0) > at + 30) continue;
-            if (WidgetShared.isDiscreet(h)) hidden++;
-            else pending.add(h);
-        }
-        p.edit().putString(KEY_LAST_REVIEW, WidgetShared.today()).apply();
-        if (pending.isEmpty() && hidden == 0) return;
-
-        boolean en = WidgetShared.en(c);
-        StringBuilder big = new StringBuilder(en ? "Confirm you stayed clean today:" : "Potwierdź, że dziś bez:");
-        for (JSONObject h : pending) big.append("\n⛔ ").append(h.optString("name"));
-        if (hidden > 0) big.append("\n").append(discreetLine(hidden, en));
-        big.append(en ? "\n\nNot confirmed by midnight? Then I count it as a slip."
-            : "\n\nBez potwierdzenia do północy liczę to jako wpadki.");
-        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_REVIEW)
-            .setSmallIcon(R.drawable.ic_stat_szpila)
-            .setColor(WidgetShared.AVOID)
-            .setContentTitle(en ? "Daily review · " + (pending.size() + hidden) + " to confirm"
-                : "Rozliczenie dnia · " + (pending.size() + hidden) + " do potwierdzenia")
-            .setContentText(en ? "Confirm your forbidden habits before I count them as slips."
-                : "Potwierdź zakazane, zanim uznam je za wpadki.")
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(big.toString()))
-            .setAutoCancel(true)
-            .addAction(0, en ? "✓ All clean" : "✓ Wszystko czysto", action(c, ACTION_ALL_CLEAN, null, ID_REVIEW, 7201));
-        for (int i = 0; i < Math.min(2, pending.size()); i++) {
-            JSONObject h = pending.get(i);
-            b.addAction(0, (en ? "Slip: " : "Wpadka: ") + h.optString("name"), action(c, ACTION_SLIP, h.optString("id"), ID_REVIEW, 7202 + i));
-        }
-        PendingIntent open = WidgetShared.openAppIntent(c, 7200);
-        if (open != null) b.setContentIntent(open);
-        post(c, ID_REVIEW, b);
-    }
 
     /**
      * "Podsumowanie dnia": once a day, at the minute learned from the user's evenings
@@ -806,9 +839,10 @@ final class HabitNotifier {
         if (rows.length() == 0) return;
         int now = WidgetShared.nowMinute();
         boolean allDone = rows.length() > 0 && WidgetShared.plan(c).isEmpty();
-        if (!DaySummary.due(now, summary.optInt("at", 21 * 60 + 45), allDone)) return;
+        if (!DaySummary.due(now, summary.optInt("at", 21 * 60 + 45), allDone) || !mayPush(c, s, true)) return;
         p.edit().putString(KEY_LAST_SUMMARY, WidgetShared.today()).apply();
         String[] t = postSummary(c, rows, summary, isQuiet(bedtime(s), wake(s), now));
+        spend(c);
         // Your own coach server (optional): a comment of its own replaces the opener in a minute.
         if (CoachClient.configured(c)) CoachJob.schedule(c, "day", t[0], t[5], t[4], t[3]);
     }
@@ -846,7 +880,7 @@ final class HabitNotifier {
     private static NotificationCompat.Builder summaryBuilder(Context c, String title, String text, String shown,
             String whole) {
         boolean en = WidgetShared.en(c);
-        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_REVIEW)
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_RECAP)
             .setSmallIcon(R.drawable.ic_stat_szpila)
             .setColor(WidgetShared.AVOID)
             .setContentTitle(title)
@@ -858,8 +892,16 @@ final class HabitNotifier {
             b.setContentIntent(open);
             b.addAction(0, en ? "📖 Full recap" : "📖 Całe podsumowanie", open);
         }
+        PendingIntent slip = WidgetShared.openAppIntent(c, 7272, "/");
+        if (slip != null && hasAvoid(c)) b.addAction(0, en ? "I slipped" : "Była wpadka", slip);
         saveRecap(c, "day", title, whole, whole.startsWith("🤖"));
         return b;
+    }
+
+    private static boolean hasAvoid(Context c) {
+        JSONArray rows = WidgetShared.habits(c);
+        for (int i = 0; i < rows.length(); i++) if (WidgetShared.isAvoid(rows.optJSONObject(i))) return true;
+        return false;
     }
 
     private static void saveRecap(Context c, String kind, String title, String text, boolean ai) {
@@ -999,53 +1041,6 @@ final class HabitNotifier {
         return ch == null || ch.getImportance() != NotificationManager.IMPORTANCE_NONE;
     }
 
-    /** "🔒 +2 dyskretne" - discreet habits in a review: a count, never a name. */
-    static String discreetLine(int n, boolean en) {
-        if (en) return "🔒 +" + n + " discreet";
-        int d = n % 10, dd = n % 100;
-        boolean few = n == 1 || (d >= 2 && d <= 4 && !(dd >= 12 && dd <= 14));
-        return "🔒 +" + n + (few ? " dyskretne" : " dyskretnych");
-    }
-
-    /** From wake-up until noon: settle yesterday's unanswered forbidden habits. */
-    static void maybeMorningReview(Context c) {
-        JSONObject s = settings(c);
-        if (!s.optBoolean("review", true) || !canNotify(c)) return;
-        int now = WidgetShared.nowMinute();
-        if (now < wake(s) || now >= GRACE_MIN) return;
-        SharedPreferences p = own(c);
-        if (WidgetShared.today().equals(p.getString(KEY_LAST_MORNING, ""))) return;
-        JSONArray all = WidgetShared.yesterdayOpen(c);
-        p.edit().putString(KEY_LAST_MORNING, WidgetShared.today()).apply();
-        if (all.length() == 0) return;
-        // "Wczoraj czysto" still settles the discreet ones; they're only counted here.
-        JSONArray open = WidgetShared.withoutDiscreet(all);
-        int hidden = all.length() - open.length();
-
-        boolean en = WidgetShared.en(c);
-        StringBuilder big = new StringBuilder(en ? "Unconfirmed from yesterday:" : "Wczoraj bez potwierdzenia:");
-        for (int i = 0; i < open.length(); i++) big.append("\n⛔ ").append(open.optJSONObject(i).optString("name"));
-        if (hidden > 0) big.append("\n").append(discreetLine(hidden, en));
-        big.append(en ? "\n\nYou can still settle it until 12:00. After that I count it as a slip."
-            : "\n\nDo 12:00 możesz to jeszcze rozliczyć. Potem liczę to jako wpadki.");
-        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_REVIEW)
-            .setSmallIcon(R.drawable.ic_stat_szpila)
-            .setColor(WidgetShared.AVOID)
-            .setContentTitle((en ? "Settle yesterday · " : "Rozlicz wczoraj · ") + all.length())
-            .setContentText(en ? "How did last night go? You have until 12:00."
-                : "Jak minęła wczorajsza noc? Masz czas do 12:00.")
-            .setStyle(new NotificationCompat.BigTextStyle().bigText(big.toString()))
-            .setAutoCancel(true)
-            .addAction(0, en ? "✓ Yesterday was clean" : "✓ Wczoraj czysto", action(c, ACTION_Y_CLEAN, null, ID_MORNING, 7251));
-        for (int i = 0; i < Math.min(2, open.length()); i++) {
-            JSONObject it = open.optJSONObject(i);
-            b.addAction(0, (en ? "Slip: " : "Wpadka: ") + it.optString("name"), action(c, ACTION_Y_SLIP, it.optString("id"), ID_MORNING, 7252 + i));
-        }
-        PendingIntent openApp = WidgetShared.openAppIntent(c, 7250);
-        if (openApp != null) b.setContentIntent(openApp);
-        post(c, ID_MORNING, b);
-    }
-
     /**
      * "Rachunek za noc": once in the morning, what last night really looked like -
      * social media per app after midnight, screen minutes, when the phone went down.
@@ -1056,11 +1051,12 @@ final class HabitNotifier {
         int now = WidgetShared.nowMinute();
         if (now < wake(s) || now >= GRACE_MIN) return;
         SharedPreferences p = own(c);
-        if (WidgetShared.today().equals(p.getString(KEY_LAST_BILL, ""))) return;
+        if (WidgetShared.today().equals(p.getString(KEY_LAST_BILL, "")) || !mayPush(c, s, false)) return;
         p.edit().putString(KEY_LAST_BILL, WidgetShared.today()).apply();
         JSONObject r = NightStats.report(c, 1);
         if (!r.optBoolean("granted")) return;
         billPost(c, r);
+        spend(c);
     }
 
     /** Title + body of the night bill; the Szpila line comes from the snapshot ("bill"). */
@@ -1133,7 +1129,7 @@ final class HabitNotifier {
     }
 
     private static NotificationCompat.Builder billBuilder(Context c, String title, String body) {
-        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_REVIEW)
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_MORNING)
             .setSmallIcon(R.drawable.ic_stat_szpila)
             .setColor(WidgetShared.AVOID)
             .setContentTitle(title)
@@ -1156,7 +1152,7 @@ final class HabitNotifier {
         if (now < wake(s) || now >= GRACE_MIN) return;
         SharedPreferences p = own(c);
         String today = WidgetShared.today();
-        if (today.equals(p.getString(KEY_LAST_FORECAST, "")) || aiForecast(c) != null) return;
+        if (today.equals(p.getString(KEY_LAST_FORECAST, "")) || aiForecast(c) != null || !mayPush(c, s, false)) return;
         // the night bill comes first and brings the forecast along (billPost)
         if (s.optBoolean("review", true) && ScreenTime.granted(c) && !today.equals(p.getString(KEY_LAST_BILL, ""))) return;
         if (!askForecast(c, ScreenTime.granted(c) ? NightStats.report(c, 1) : null, "", "")) {
@@ -1233,7 +1229,7 @@ final class HabitNotifier {
             return;
         }
         boolean en = WidgetShared.en(c);
-        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_REVIEW)
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_MORNING)
             .setSmallIcon(R.drawable.ic_stat_szpila)
             .setColor(WidgetShared.AVOID)
             .setContentTitle(en ? "🔮 Today's forecast" : "🔮 Prognoza na dziś")
@@ -1243,7 +1239,7 @@ final class HabitNotifier {
         PendingIntent openApp = WidgetShared.openAppIntent(c, 7281, "/");
         if (openApp != null) b.setContentIntent(openApp);
         addPlanB(c, b, planB, ID_FORECAST);
-        post(c, ID_FORECAST, b);
+        if (post(c, ID_FORECAST, b)) spend(c);
     }
 
     // ------------------------------------------------------------------
@@ -1284,8 +1280,10 @@ final class HabitNotifier {
         int firstAt = today ? Integer.parseInt(st[2]) : 0;
         int steps = WidgetShared.amount(row);
         if (isQuiet(bedtime(s), wake(s), now) || !stepsNudgeDue(now, steps, WidgetShared.target(row), sent, firstAt)) return;
+        if (!mayPush(c, s, false)) return;
         own(c).edit().putString(KEY_STEPS_NUDGE, WidgetShared.today() + ":" + (sent + 1) + ":" + (sent == 0 ? now : firstAt)).apply();
         postStepsNudge(c, steps);
+        spend(c);
     }
 
     /** The push: the count, which app last synced and when, a reply field for the real number. */
@@ -1326,7 +1324,7 @@ final class HabitNotifier {
             .setLabel(en ? "Steps today, e.g. 6500" : "Kroki dziś, np. 6500").build();
         NotificationCompat.Action type = new NotificationCompat.Action.Builder(0, en ? "Type in steps" : "Wpisz kroki", replyPi)
             .addRemoteInput(input).setAllowGeneratedReplies(false).build();
-        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_REVIEW)
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_STEPS)
             .setSmallIcon(R.drawable.ic_stat_szpila)
             .setColor(WidgetShared.AVOID)
             .setContentTitle(title)
@@ -1358,7 +1356,7 @@ final class HabitNotifier {
             text = en ? "✓ Saved: " + v + " steps. If your ring shows more, I'll take its count."
                 : "✓ Zapisane: " + v + " kroków. Jeśli pierścień pokaże więcej, wezmę jego liczbę.";
         }
-        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_REVIEW)
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_STEPS)
             .setSmallIcon(R.drawable.ic_stat_szpila)
             .setColor(WidgetShared.AVOID)
             .setContentTitle(en ? "👟 Steps" : "👟 Kroki")
@@ -1417,8 +1415,10 @@ final class HabitNotifier {
         if (cal.get(Calendar.DAY_OF_WEEK) != Calendar.SUNDAY || now < ROAST_MINUTE || now - ROAST_MINUTE > 120) return;
         SharedPreferences p = own(c);
         if (WidgetShared.today().equals(p.getString(KEY_LAST_ROAST, ""))) return;
+        if (!mayPush(c, s, true)) return;
         p.edit().putString(KEY_LAST_ROAST, WidgetShared.today()).apply();
         String[] w = postWeek(c);
+        if (w != null) spend(c);
         // Your own coach server (optional): its comment on the week follows in a minute.
         if (w != null && CoachClient.configured(c)) CoachJob.schedule(c, "week", w[0], w[1], w[2], w[3]);
     }
@@ -1447,7 +1447,7 @@ final class HabitNotifier {
     }
 
     private static NotificationCompat.Builder weekBuilder(Context c, String title, String text, String big) {
-        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_SZPILA)
+        NotificationCompat.Builder b = new NotificationCompat.Builder(c, CH_RECAP)
             .setSmallIcon(R.drawable.ic_stat_szpila)
             .setColor(WidgetShared.AVOID)
             .setContentTitle(title)
@@ -1653,7 +1653,6 @@ final class HabitNotifier {
         if (s.optBoolean("taunts", true)) for (int m : slots(s)) candidates.add(m);
         // A jab deferred past a meeting fires at the meeting's end.
         if (s.optBoolean("taunts", true)) for (int m : jabTimes(c, s, slots(s), nowMin)) if (m >= 0) candidates.add(m);
-        if (s.optBoolean("review", true)) candidates.add(s.optInt("reviewAt", 21 * 60 + 30));
         if (s.optBoolean("review", true)) candidates.add(wake(s) + 1);
         if (s.optBoolean("daySummary", true)) {
             JSONObject sum = WidgetShared.state(c).optJSONObject("summary");

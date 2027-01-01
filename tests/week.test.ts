@@ -25,7 +25,7 @@ describe("weeklyReport compares only up to the same point of the week", () => {
     ];
     const r = weeklyReport([water], completions, now);
     expect(r.lastWeek.due).toBe(3);
-    expect(r.lastWeek.score).toBe(2.8); // 1 + 1 + 6/8, rounded to 0.1
+    expect(r.lastWeek.score).toBe(2.9); // 1 + 1 + 0.9 (6/8, minimum 2), rounded to 0.1
     expect(r.windowLabel).toBe("pon–śr do 15:40");
   });
 
@@ -38,9 +38,9 @@ describe("weeklyReport compares only up to the same point of the week", () => {
       entry(water, lastWed, { amount: 8 }), // legacy entry without a log counts in full
     ];
     const r = weeklyReport([water], completions, now);
-    expect(r.thisWeek.rate).toBe(50); // (1 + 0.5 + 0) / 3
+    expect(r.thisWeek.rate).toBe(60); // (1 + 0.8 + 0) / 3, 4/8 with a minimum of 2 = 0.8
     expect(r.lastWeek.rate).toBe(100);
-    expect(r.delta).toBe(-50);
+    expect(r.delta).toBe(-40);
     expect(r.days[3].now).toBeNull(); // Thursday is still ahead
   });
 });
