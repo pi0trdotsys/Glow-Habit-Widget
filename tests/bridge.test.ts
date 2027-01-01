@@ -61,15 +61,13 @@ describe("widget snapshot (read by widgets + notifications)", () => {
     expect(w.nag.length).toBeGreaterThan(5);
     expect(w.nag.join(" ")).not.toContain("{name}"); // resolved; amounts stay as {done}/{left}
     const f = s.habits.find((r) => r.id === food.id)!;
-    // 10 unconfirmed days = slips: this week's allowance is used up (unless the week
-    // started today - on a Monday no day of it is over yet), and Szpila remembers it
     expect(f).toMatchObject({
       kind: "avoid",
       colorHex: AVOID_HEX,
-      status: "pending",
-      slipsLeft: today.getDay() === 1 ? 1 : 0,
+      status: "clean",
+      answered: false,
+      slipsLeft: 1,
     });
-    expect(f.memory.join(" ")).toMatch(/wpadek z „Fast food”/);
     const b = s.habits.find((r) => r.id === bed.id)!;
     expect(b).toMatchObject({ source: "screen", lateAfter: 0, lateLimit: 15 });
   });
@@ -79,7 +77,7 @@ describe("widget snapshot (read by widgets + notifications)", () => {
     expect(s.settings).toMatchObject({
       quietFrom: 22 * 60,
       quietTo: 9 * 60,
-      reviewAt: 21 * 60 + 30,
+      pushLimit: 3,
       taunts: true,
     });
   });
@@ -92,13 +90,24 @@ describe("widget snapshot (read by widgets + notifications)", () => {
     setNotifications(notifications);
   });
 
-  test("yesterday's open forbidden habits (morning review) exclude screen-judged ones", () => {
+  test("a weekly habit carries its quota; a pause is published with the rows still there", () => {
+    const gym = habit(
+      { name: "Siłownia", schedule: { type: "timesPerWeek", target: 3 } },
+      30,
+      today,
+    );
+    useHabits.setState({ habits: [water, gym], completions: [] });
+    expect(buildState().habits.find((r) => r.id === gym.id)).toMatchObject({
+      weekTarget: 3,
+      weekDone: 0,
+    });
+    expect(buildState().pause).toBeNull();
+    useHabits.getState().startPause(3, "holiday");
     const s = buildState();
-    expect(s.yesterday.date).toBe(todayKey(addDays(today, -1)));
-    const ids = s.yesterday.items.map((i) => i.id);
-    expect(ids).not.toContain(bed.id);
-    // food is listed only while yesterday is still open (before noon)
-    expect(ids.includes(food.id)).toBe(today.getHours() < 12);
+    expect(s.pause).toMatchObject({ from: todayKey(today), to: todayKey(addDays(today, 2)) });
+    expect(s.habits).toHaveLength(2);
+    useHabits.getState().stopPause();
+    expect(buildState().pause).toBeNull();
   });
 });
 

@@ -43,29 +43,24 @@ final class DaySummary {
      * optional coach server (CoachJob), which may replace the opener with a comment of its own.
      */
     static String[] compose(JSONArray rows, JSONObject summary, boolean en, Picker pick) {
-        List<JSONObject> counted = new ArrayList<>();
-        for (int i = 0; i < rows.length(); i++) {
-            JSONObject h = rows.optJSONObject(i);
-            if (h != null && WidgetShared.counts(h)) counted.add(h);
-        }
-        int done = 0;
-        float sum = 0f;
+        // The percent and "done/total" follow the app (habits to do); forbidden ones only add slips.
+        JSONArray day = WidgetShared.dayRows(rows);
         List<String> ok = new ArrayList<>();
         List<String> short_ = new ArrayList<>();
         List<String> missingNames = new ArrayList<>();
         List<String> slips = new ArrayList<>();
         JSONObject worst = null;
         float worstF = 2f;
-        for (JSONObject h : counted) {
-            float f = WidgetShared.fraction(h);
-            sum += f;
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject h = rows.optJSONObject(i);
+            if (h == null) continue;
+            float f = WidgetShared.credit(h);
             String name = h.optString("name");
             if (WidgetShared.isDone(h)) {
-                done++;
                 if (!WidgetShared.isAvoid(h)) ok.add(name);
             } else if (WidgetShared.isAvoid(h)) {
                 if ("slip".equals(h.optString("status"))) slips.add(name);
-            } else {
+            } else if (!WidgetShared.optionalToday(h)) {
                 String amount = WidgetShared.amountText(h);
                 missingNames.add(name);
                 short_.add(amount.isEmpty() || WidgetShared.amount(h) == 0 ? name
@@ -77,8 +72,10 @@ final class DaySummary {
                 }
             }
         }
-        int total = counted.size();
-        int pct = total == 0 ? 0 : Math.round(100f * sum / total);
+        int total = day.length();
+        int done = WidgetShared.keptCount(day);
+        // nothing had to be done today (the week's quotas are met): a full day
+        int pct = total == 0 ? 100 : WidgetShared.percentOf(WidgetShared.dayFraction(day));
         String t = tier(pct);
 
         JSONObject lines = summary != null ? summary.optJSONObject("lines") : null;

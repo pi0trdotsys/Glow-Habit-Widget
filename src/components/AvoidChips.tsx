@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Check, X, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import { AnimatePresence, m } from "framer-motion";
+import { addDays } from "date-fns";
 import { HabitIcon } from "./HabitIcon";
 import { praiseToast } from "./HabitTile";
 import { useHabits } from "@/lib/habits/store";
@@ -10,6 +11,7 @@ import type { Habit } from "@/lib/habits/types";
 import { AVOID_COLOR } from "@/lib/habits/colors";
 import {
   avoidStatus,
+  createdKey,
   limitLabel,
   limitOf,
   slipsInPeriod,
@@ -23,21 +25,23 @@ import { L } from "@/lib/i18n";
 const MARK: Record<AvoidStatus, string> = { pending: "?", clean: "✓", slip: "✗" };
 
 /**
- * Forbidden habits as compact red chips. Tap a chip to confirm "czysto" or
- * own up to a slip for `day` (today by default, yesterday in the morning review).
+ * Forbidden habits as compact red chips, clean unless a slip is reported. Tap a chip to own up
+ * to one - today's or yesterday's.
  */
-export function AvoidChips({ habits, day = new Date() }: { habits: Habit[]; day?: Date }) {
+export function AvoidChips({ habits }: { habits: Habit[] }) {
   const completions = useHabits((s) => s.completions);
   const setAvoid = useHabits((s) => s.setAvoid);
   const [open, setOpen] = useState<string | null>(null);
   useBackHandler(open !== null, () => setOpen(null));
+  const [back, setBack] = useState(false); // the sheet looks at yesterday
   const now = new Date();
+  const day = back ? addDays(now, -1) : now;
   const key = todayKey(day);
   const selected = habits.find((h) => h.id === open);
 
   const answer = (h: Habit, status: "clean" | "slip") => {
     const prev = avoidStatus(h, completions, day, now);
-    const undoTo = prev === "pending" ? null : prev;
+    const undoTo = prev === "slip" ? "slip" : null;
     setAvoid(h.id, key, status);
     setOpen(null);
     if (status === "clean") {
@@ -54,14 +58,17 @@ export function AvoidChips({ habits, day = new Date() }: { habits: Habit[]; day?
     <div>
       <div className="flex flex-wrap gap-2">
         {habits.map((h) => {
-          const st = avoidStatus(h, completions, day, now);
+          const st = avoidStatus(h, completions, now, now);
           const auto = h.source === "screen" && st === "pending";
           const active = open === h.id;
           return (
             <button
               key={h.id}
               type="button"
-              onClick={() => setOpen(active ? null : h.id)}
+              onClick={() => {
+                setBack(false);
+                setOpen(active ? null : h.id);
+              }}
               className="flex items-center gap-1.5 rounded-full py-1.5 pl-2 pr-3 text-xs font-medium transition-transform active:scale-95"
               style={{
                 backgroundColor:
@@ -175,16 +182,16 @@ export function AvoidChips({ habits, day = new Date() }: { habits: Habit[]; day?
                     <X size={17} strokeWidth={2.6} /> {L("Wpadka", "Slip")}
                   </button>
                 </div>
-                {avoidStatus(selected, completions, day, now) !== "pending" && (
+                {(back || key > createdKey(selected)) && (
                   <button
                     type="button"
-                    onClick={() => {
-                      setAvoid(selected.id, key, null);
-                      setOpen(null);
-                    }}
+                    onClick={() => setBack(!back)}
                     className="mt-2 w-full py-1.5 text-xs text-muted-foreground"
+                    data-avoid-yesterday
                   >
-                    {L("Wyczyść odpowiedź", "Clear answer")}
+                    {back
+                      ? L("Wróć do dzisiaj", "Back to today")
+                      : L("To było wczoraj", "It was yesterday")}
                   </button>
                 )}
               </div>

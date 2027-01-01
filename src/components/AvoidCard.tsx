@@ -18,7 +18,7 @@ const periodLabel = (p: "day" | "week" | "month") =>
     month: L("w tym miesiącu", "this month"),
   })[p];
 
-/** Red card for a forbidden habit: confirm a clean day, or own up to a slip. */
+/** Red card for a forbidden habit: clean unless you own up to a slip. */
 export function AvoidCard({ habit }: { habit: Habit }) {
   const completions = useHabits((s) => s.completions);
   const setAvoid = useHabits((s) => s.setAvoid);
@@ -35,13 +35,12 @@ export function AvoidCard({ habit }: { habit: Habit }) {
     praiseToast(habit, () => setAvoid(habit.id, key, prev === "pending" ? null : "slip"));
   };
   const slip = () => {
-    const prev = status;
     setAvoid(habit.id, key, "slip");
     const { notifications, userName } = useHabits.getState();
     toast(`${SZPILA_EMOJI.angry} ${slipFor(habit, notifications.tauntLevel, userName)}`, {
       action: {
         label: L("Cofnij", "Undo"),
-        onClick: () => setAvoid(habit.id, key, prev === "clean" ? "clean" : null),
+        onClick: () => setAvoid(habit.id, key, null),
       },
     });
   };
@@ -93,7 +92,7 @@ export function AvoidCard({ habit }: { habit: Habit }) {
       <div className="mt-3 grid grid-cols-2 gap-2">
         <button
           type="button"
-          onClick={status === "clean" ? () => setAvoid(habit.id, key, null) : clean}
+          onClick={clean}
           className="flex items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-semibold transition-transform active:scale-95"
           style={
             status === "clean"
@@ -125,11 +124,11 @@ export function AvoidCard({ habit }: { habit: Habit }) {
             `📱 Auto-check: after ${habit.lateAfter ?? DEFAULT_LATE_AFTER} I count screen time (${habit.lateLimit ?? DEFAULT_LATE_LIMIT} min allowed). The buttons override it.`,
           )}
         </p>
-      ) : status === "pending" ? (
-        <p className="mt-2 text-xs" style={{ color: AVOID_COLOR }}>
+      ) : status === "clean" ? (
+        <p className="mt-2 text-xs text-muted-foreground">
           {L(
-            "Bez potwierdzenia do północy dzień liczy się jako wpadka.",
-            "Not confirmed by midnight? The day counts as a slip.",
+            "Dzień jest czysty, dopóki nie zgłosisz wpadki.",
+            "The day is clean unless you report a slip.",
           )}
         </p>
       ) : null}

@@ -1,3 +1,4 @@
+import { addDays } from "date-fns";
 import { afterEach, describe, expect, test } from "bun:test";
 import { setLang } from "@/lib/i18n";
 import {
@@ -223,9 +224,10 @@ describe("Szpila in English", () => {
     setLang("en");
     const water = habit({ name: "Drink water" }, 30);
     const bets = habit({ name: "Gambling", kind: "avoid" }, 60);
+    const slips = [1, 2, 3].map((i) => entry(bets, addDays(new Date(), -i), { slipped: true }));
     for (const level of ["hard", "soft"] as const) {
       const m1 = memoryLines(water, [], level, "Sam");
-      const m2 = memoryLines(bets, [], level, "Sam");
+      const m2 = memoryLines(bets, slips, level, "Sam");
       expect(m1.length).toBeGreaterThan(0);
       expect(m2.length).toBeGreaterThan(0);
       for (const l of [...m1, ...m2]) {
@@ -392,7 +394,8 @@ describe("Polish stays Polish", () => {
     expect(conditionLabel("normal")).toBe("w normie");
     expect(humorLines("poeta").nag[0]).toContain("Litwo");
     const bets = habit({ name: "Hazard", kind: "avoid" }, 60);
-    expect(memoryLines(bets, [], "soft", null)[0]).toMatch(/wpad/);
+    const slips = [1, 2].map((i) => entry(bets, addDays(new Date(), -i), { slipped: true }));
+    expect(memoryLines(bets, slips, "soft", null)[0]).toMatch(/wpad/);
   });
 
   test("switching back and forth follows the language at call time", () => {

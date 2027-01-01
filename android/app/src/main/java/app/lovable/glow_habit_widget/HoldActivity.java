@@ -127,7 +127,7 @@ public class HoldActivity extends Activity {
         status.setPadding(0, dp(14), 0, 0);
         card.addView(status);
 
-        if (avoid && WidgetShared.isPending(h)) {
+        if (avoid && !"slip".equals(h.optString("status"))) {
             TextView slip = text(en ? "I slipped" : "Była wpadka", 13, 0xFF9398A5, false);
             slip.setPadding(dp(16), dp(12), dp(16), dp(4));
             slip.setOnClickListener(v -> act(true));

@@ -312,7 +312,8 @@ final class DayGuard {
         cfg.nightEnd = LiveGuard.until(c);
         cfg.morning = granted && morningSettings(c).optBoolean("enabled", false);
         cfg.morningUntil = morningSettings(c).optInt("until", 11 * 60);
-        cfg.day = granted && daySettings(c).optBoolean("enabled", false);
+        // On a holiday / sick leave nothing can be earned, so there is no daily limit either.
+        cfg.day = granted && !WidgetShared.paused(c) && daySettings(c).optBoolean("enabled", false);
         cfg.shop = granted && ShopGuard.enabled(c);
         return cfg;
     }

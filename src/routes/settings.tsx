@@ -37,6 +37,8 @@ import { LanguageCard } from "@/components/LanguageCard";
 import { ThemeCard } from "@/components/ThemeCard";
 import { SettingsTabs, parseTab, type SettingsTab } from "@/components/SettingsTabs";
 import { StudioBadge } from "@/components/StudioBadge";
+import { PauseCard } from "@/components/PauseCard";
+import { PushLimitCard } from "@/components/PushLimitCard";
 import { DiagnosticsLink } from "@/components/DiagnosticsLink";
 import { addQuickTile } from "@/lib/quick-tile";
 import { Toggle } from "@/components/HabitForm";
@@ -238,12 +240,12 @@ function SettingsPage() {
                 {pick(
                   <>
                     Wbija szpile w ciągu dnia ({tauntWindow(notif.quietTo, notif.quietFrom)}), gdy
-                    zadania leżą albo nie potwierdzisz zakazanych. Teksty są dopasowane do
+                    coś naprawdę leży. Gdy idziesz zgodnie z planem, milczy. Teksty są dopasowane do
                     konkretnego zadania.
                   </>,
                   <>
                     Jabs you during the day ({tauntWindow(notif.quietTo, notif.quietFrom)}) when
-                    habits are slacking or you haven&apos;t confirmed your forbidden ones. Every
+                    something is really behind. When you&apos;re on track, she keeps quiet. Every
                     line is tailored to the specific habit.
                   </>,
                 )}
@@ -269,31 +271,6 @@ function SettingsPage() {
                     {label}
                   </button>
                 ))}
-              </div>
-              <div className="mt-3 flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">
-                  {L("Szpil dziennie", "Jabs per day")}
-                </span>
-                <div className="flex gap-1.5">
-                  {[3, 5, 8].map((n) => (
-                    <button
-                      key={n}
-                      onClick={() => setNotifications({ ...notif, tauntsPerDay: n })}
-                      disabled={!notif.taunts}
-                      className="h-8 w-10 rounded-full text-xs font-semibold disabled:opacity-40"
-                      style={{
-                        backgroundColor:
-                          notif.tauntsPerDay === n ? "var(--avoid)" : "var(--background)",
-                        color:
-                          notif.tauntsPerDay === n
-                            ? "var(--primary-foreground)"
-                            : "var(--foreground)",
-                      }}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                </div>
               </div>
             </div>
 
@@ -342,6 +319,14 @@ function SettingsPage() {
         )}
         {tab === "notifications" && (
           <div className="space-y-3" data-tab-panel="notifications">
+            <PauseCard />
+
+            <PushLimitCard
+              limit={notif.pushLimit}
+              disabled={permission === "unsupported"}
+              onChange={(n) => setNotifications({ ...notif, pushLimit: n })}
+            />
+
             <div className="rounded-2xl bg-card p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -378,9 +363,7 @@ function SettingsPage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <ClipboardCheck size={18} className="text-primary" />
-                  <span className="font-medium">
-                    {L("Wieczorne rozliczenie", "Evening check-in")}
-                  </span>
+                  <span className="font-medium">{L("Poranny raport", "Morning report")}</span>
                 </div>
                 <Toggle
                   checked={notif.review}
@@ -391,18 +374,10 @@ function SettingsPage() {
                   }}
                 />
               </div>
-              <div className="mt-3 flex items-center justify-between">
-                <span className="text-xs text-muted-foreground">{L("Godzina", "Time")}</span>
-                <TimeInput
-                  value={notif.reviewAt}
-                  disabled={!notif.review}
-                  onChange={(v) => setNotifications({ ...notif, reviewAt: v })}
-                />
-              </div>
               <p className="mt-2 text-xs text-muted-foreground">
                 {L(
-                  "Jedno powiadomienie z przyciskami „Wszystko czysto” / „Wpadka” dla wszystkich niepotwierdzonych zakazanych.",
-                  "One notification with “All clean” / “Slip” buttons for all your unconfirmed forbidden habits.",
+                  "Jedno powiadomienie po pobudce: rachunek za noc i prognoza na dziś.",
+                  "One notification after you wake up: the night bill and today's forecast.",
                 )}
               </p>
             </div>
@@ -1020,7 +995,7 @@ function DaySummaryCard({
 }) {
   const completions = useHabits((s) => s.completions);
   const notif = useHabits((s) => s.notifications);
-  const { at, learned } = summaryMinute(completions, notif.review ? hhmmMin(notif.reviewAt) : null);
+  const { at, learned } = summaryMinute(completions, null);
   return (
     <div className="rounded-2xl bg-card p-4" data-day-summary>
       <div className="flex items-center justify-between">

@@ -23,6 +23,7 @@ import type { Completion, Habit } from "./types";
 import type { TauntLevel } from "./store";
 import type { NightReport } from "@/lib/sensors";
 import {
+  avoidAnswered,
   avoidStatus,
   countsOn,
   dayScore,
@@ -542,7 +543,7 @@ export const MAX_ITEMS = 2;
 
 /** Is today already safe for this habit (kept / avoid answered)? */
 function settledToday(h: Habit, idx: EntryIndex, now: Date): boolean {
-  if (kindOf(h) === "avoid") return avoidStatus(h, idx, now, now) !== "pending";
+  if (kindOf(h) === "avoid") return avoidAnswered(h, idx, now);
   return keptOn(h, idx, now, now);
 }
 

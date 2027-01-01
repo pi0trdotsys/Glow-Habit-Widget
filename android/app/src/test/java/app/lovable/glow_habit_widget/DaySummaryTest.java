@@ -63,18 +63,18 @@ public class DaySummaryTest {
             .put(avoid("food", "Fast food", "slip"))
             .put(avoid("sweets", "Słodycze", "clean"));
         String[] t = DaySummary.compose(rows, summary(), false, DaySummary.FIRST);
-        // (1 + 0.75 + 0 + 0 + 1) / 5 = 55%
-        assertEquals("🍻 Podsumowanie dnia · 55%", t[0]);
-        assertEquals("Ola, ok 55% (2/5).", t[1]);
+        // habits to do only: (1 + 0.75 + 0) / 3 = 58%; the forbidden ones just list the slips
+        assertEquals("🍻 Podsumowanie dnia · 58%", t[0]);
+        assertEquals("Ola, ok 58% (1/3).", t[1]);
         String big = t[2];
         assertTrue(big, big.contains("✅ Zrobione: Mycie zębów"));
         assertTrue(big, big.contains("⏳ Zabrakło: Kroki (6000/8000), Woda"));
         assertTrue(big, big.contains("💥 Wpadki: Fast food"));
         // the tip right after the comment, the lists last (cut first on phones that cut)
-        assertTrue(big, big.startsWith("Ola, ok 55% (2/5).\n\n💡 Woda: rano.\n\n✅")); // water got the least done
+        assertTrue(big, big.startsWith("Ola, ok 58% (1/3).\n\n💡 Woda: rano.\n\n✅")); // water got the least done
         // the coach server gets facts only, and the rest of the text stays the app's own
         JSONObject f = new JSONObject(t[3]);
-        assertEquals(55, f.getInt("pct"));
+        assertEquals(58, f.getInt("pct"));
         assertEquals("pl", f.getString("lang"));
         assertEquals("Kroki", f.getJSONArray("missing").getString(0));
         assertEquals("Fast food", f.getJSONArray("slips").getString(0));
@@ -120,15 +120,6 @@ public class DaySummaryTest {
         String[] t = DaySummary.compose(open, summary(), false, DaySummary.FIRST);
         assertFalse(t[2].contains("dyskretne"));
         assertFalse(t[3].contains("dyskretne"));
-    }
-
-    @Test
-    public void reviewsCountDiscreetHabitsWithTheRightPolishForm() {
-        assertEquals("🔒 +1 dyskretne", HabitNotifier.discreetLine(1, false));
-        assertEquals("🔒 +3 dyskretne", HabitNotifier.discreetLine(3, false));
-        assertEquals("🔒 +5 dyskretnych", HabitNotifier.discreetLine(5, false));
-        assertEquals("🔒 +12 dyskretnych", HabitNotifier.discreetLine(12, false));
-        assertEquals("🔒 +2 discreet", HabitNotifier.discreetLine(2, true));
     }
 
     @Test

@@ -148,8 +148,8 @@ function ReportPage() {
             )}
             <div className="mt-0.5 text-xs text-muted-foreground">
               {L(
-                "Liczą się zadania do zrobienia, a zakazane z wagą ½: czysty dzień na plus, wpadka ponad limit na minus, niepotwierdzony dzień jeszcze się nie liczy.",
-                "Habits to do count fully, forbidden ones at ½ weight: a clean day adds, a slip over the allowance subtracts, an unanswered day doesn't count yet.",
+                "Liczą się zadania do zrobienia, a minimum daje 70% zadania. Zakazane mają osobny licznik wpadek.",
+                "Habits to do count, and a minimum is worth 70% of one. Forbidden habits have their own slip counter.",
               )}
             </div>
           </div>

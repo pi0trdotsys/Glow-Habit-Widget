@@ -70,6 +70,10 @@ export function scenario() {
       sleep: { start: 60, end: 60 + (bad ? 330 : 450), minutes: bad ? 330 : 450, source: "x" },
     };
   }
+  // The first ten days: a slip with the fast food every day.
+  for (let k = 70; k > 60; k--) {
+    c.push({ habitId: food.id, date: todayKey(addDays(NOW, -k)), slipped: true });
+  }
   let badCount = 0;
   for (let k = 60; k >= 1; k--) {
     const d = addDays(NOW, -k);

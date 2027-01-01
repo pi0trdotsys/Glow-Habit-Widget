@@ -10,13 +10,15 @@ import { addDays } from "date-fns";
 import { useHabits } from "@/lib/habits/store";
 import {
   amountOn,
+  avoidAnswered,
   avoidStatus,
+  createdKey,
   goalOf,
   habitWindow,
   indexEntries,
-  isDueOn,
   kindOf,
   limitOf,
+  scheduledOn,
   slipsInPeriod,
   slipsLeft,
   todayKey,
@@ -25,6 +27,8 @@ import {
   unitForms,
   unitLabel,
   unitsOf,
+  weekDoneBefore,
+  weekQuota,
 } from "@/lib/habits/utils";
 import {
   allDoneLines,
@@ -53,6 +57,7 @@ import { isLightTheme, resolveTheme, systemPrefersDark } from "@/lib/theme";
 import { contextPools, useLinesReady } from "@/lib/habits/szpila";
 import { jabSnapshot } from "@/lib/habits/jabs";
 import { syncJabs } from "@/lib/jab-sync";
+import { pauseOn } from "@/lib/habits/pause";
 import { discreetLabel, isDiscreet } from "@/lib/habits/discreet";
 import { summarySnapshot } from "@/lib/habits/day-summary";
 import { weekFacts } from "@/lib/habits/coach-facts";
@@ -141,7 +146,9 @@ export function buildState() {
   const key = todayKey(today);
   const idx = indexEntries(completions);
   const focusId = focusHabit(habits, focus, today)?.id ?? null;
-  const due = habits.filter((h) => isDueOn(h, today));
+  // The schedule alone: during a pause the rows are still published, the native side hides them
+  // ("pause" below) and has them ready when it ends without the app being opened.
+  const due = habits.filter((h) => key >= createdKey(h) && scheduledOn(h, today));
   // "Dyskretne" never leave the app: the snapshot only gets a stand-in name and no lines,
   // and the native side skips them (WidgetShared.isDiscreet). Counted, never named.
   const open = habits.filter((h) => !isDiscreet(h));
@@ -189,6 +196,11 @@ export function buildState() {
       praise: praiseFor(h, level, userName),
       // "Nigdy dwa razy" + the weekly focus (HabitNotifier.lineFor, WidgetShared.boosted).
       minimum: minimumOf(h),
+      // "N times a week": WidgetShared.optionalToday decides whether today needs it.
+      ...(h.schedule.type === "timesPerWeek"
+        ? { weekTarget: weekQuota(h, today), weekDone: weekDoneBefore(h, idx, today) }
+        : {}),
+      ...(avoid ? { answered: avoidAnswered(h, idx, today) } : {}),
       // the flag is re-derived natively on a new day (WidgetShared.normalizeIfStale)
       rescue: rescueOn(h, idx, today),
       rescueLines: chainLines(h, level).map((l) => l.replaceAll("{u}", userName || L("ty", "you"))),
@@ -240,11 +252,11 @@ export function buildState() {
       progressLive: notifications.progressLive,
       taunts: notifications.taunts,
       tauntsPerDay: notifications.tauntsPerDay,
+      pushLimit: notifications.pushLimit,
       autoBackup,
       quietFrom: toMin(notifications.quietFrom),
       quietTo: toMin(notifications.quietTo),
       review: notifications.review,
-      reviewAt: toMin(notifications.reviewAt),
       daySummary: notifications.daySummary,
       stepsNudge: notifications.stepsNudge !== false,
       updates: notifications.updates,
@@ -252,31 +264,14 @@ export function buildState() {
     // "Wczoraj o tej porze" for the live notification: yesterday's % every 15 min (yesterdayCurve).
     yesterdayCurve: yesterdayCurve(habits, completions, today),
     // "Podsumowanie dnia" (DaySummary.java): when to send it, openers, advice from the history.
-    summary: summarySnapshot(
-      habits,
-      completions,
-      level,
-      userName,
-      notifications.review ? toMin(notifications.reviewAt) : null,
-      today,
-    ),
+    summary: summarySnapshot(habits, completions, level, userName, null, today),
     roast: weeklyRoast(open, completions, level, userName, focus),
     // Sunday's "Twój tydzień" (HabitNotifier.postWeek) and the coach's facts for it.
     week: weekFacts(open, completions, today),
-    // Forbidden habits from yesterday still waiting for an answer (open until noon) - morning review.
-    yesterday: {
-      date: todayKey(addDays(today, -1)),
-      items: habits
-        .filter(
-          (h) => kindOf(h) === "avoid" && h.source !== "screen" && isDueOn(h, addDays(today, -1)),
-        )
-        .filter((h) => avoidStatus(h, idx, addDays(today, -1), today) === "pending")
-        .map((h) =>
-          isDiscreet(h)
-            ? { id: h.id, name: discreetLabel(), discreet: true }
-            : { id: h.id, name: h.name },
-        ),
-    },
+    // Which day the rows' rescue flags speak about (Forecast.morningItems).
+    yesterday: { date: todayKey(addDays(today, -1)) },
+    // Holiday / sick days: no tasks and no notifications on them (WidgetShared.paused).
+    pause: pauseOn(key) ?? null,
     // Night guard (LiveGuardService): window, ignored apps and per-app lines.
     live: liveState(
       notifications,
